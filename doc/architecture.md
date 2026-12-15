@@ -22,7 +22,7 @@ BetterSave 是一个 Mindustry 脚本模组，运行在 Mindustry 的 JavaScript
 ## 顶层结构
 
 ```text
-src/
+<mod 仓库根>/
   mod.json
   icon.png
   sprites/
@@ -39,13 +39,14 @@ src/
     cloud/
     ui/
     debug/
+  README.md / AGENTS.md / doc/   (开发文档，不影响加载)
 ```
 
-脚本入口是 `src/scripts/main.js`。Mindustry 加载模组后，`main.js` 注册 UI，初始化存档与云同步配置，并在启动和战役退出时根据配置触发云端检查或上传提示。
+脚本入口是 `scripts/main.js`。Mindustry 加载模组后，`main.js` 注册 UI，初始化存档与云同步配置，并在启动和战役退出时根据配置触发云端检查或上传提示。
 
 ## 运行时数据目录
 
-路径集中在 `src/scripts/store/paths.js` 中定义。
+路径集中在 `scripts/store/paths.js` 中定义。
 
 ```text
 Vars.saveDirectory                         Mindustry 原始存档目录
@@ -855,14 +856,14 @@ Mindustry 设置菜单：
 语法检查：
 
 ```powershell
-Get-ChildItem -Path src\scripts -Recurse -Filter *.js | ForEach-Object { node --check $_.FullName }
+Get-ChildItem -Path scripts -Recurse -Filter *.js | ForEach-Object { node --check $_.FullName }
 ```
 
 旧引用检查：
 
 ```powershell
-rg "bettersave/core/cloud" src\scripts
-rg "cloud\.writeSave|cloud\.getSave|cloud\.removeSave|cloud\.test\(" src\scripts
+rg "bettersave/core/cloud" scripts
+rg "cloud\.writeSave|cloud\.getSave|cloud\.removeSave|cloud\.test\(" scripts
 ```
 
 预期不应有输出。

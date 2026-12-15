@@ -10,15 +10,16 @@ BetterSave 是 Mindustry 的脚本模组，主要功能是：
 - 提供「设置」对话框：最大存档数（超出后自动清理最旧备份）和自动保存间隔。
 - 上传 / 下载前检查本地 / 云端时间和游戏版本，避免误覆盖。
 
-代码入口是 `src/scripts/main.js`。模组加载后会注册 UI，并在启动和战役退出时根据配置询问是否执行云同步。
+代码入口是 `scripts/main.js`。模组加载后会注册 UI，并在启动和战役退出时根据配置询问是否执行云同步。
 
 ## 快速上手（新维护者）
 
-- 运行环境：Mindustry 的 Rhino JS（`mod.json` 的 `minGameVersion: 136`；实测运行环境为 Steam 版 160.8）。脚本没有构建步骤，`src/` 目录本身就是 mod 内容。
-- 打包：把 `src/` 内容打成一个 zip（`mod.json` 在 zip 根），例如 `build/betterSave vX.Y.Z.zip`，放进 Mindustry 的 `mods` 目录。`build/` 和 `src.zip` 已在 `.gitignore` 中。
+- 运行环境：Mindustry 的 Rhino JS（`mod.json` 的 `minGameVersion: 136`；实测运行环境为 Steam 版 160.8）。脚本没有构建步骤，仓库根目录本身就是 mod 内容。
+- 打包：把 mod 内容（`mod.json`、`scripts/`、`bundles/`、`sprites/`、`icon.png`）打成一个 zip（`mod.json` 在 zip 根），例如 `build/betterSave vX.Y.Z.zip`，放进 Mindustry 的 `mods` 目录。`build/` 已在 `.gitignore` 中。
+- 仓库结构说明：为了让游戏内的 mod 浏览器能直接从 GitHub（zipball）导入，mod 内容必须在仓库根目录（`mod.json` 与 `scripts/` 等同层），不能放在 `src/` 之下。
 - 改动节奏：小步提交，提交信息用中文，每完成一个功能点提交一次。
-- 版本号：改 `src/mod.json` 的 `version`。新增功能升 minor，修复 / 微调升 patch。
-- 提交前自检：所有 `src/scripts/**/*.js` 过 `node --check`；`require` 路径都能解析；无循环依赖（见文末「验证方式」）。
+- 版本号：改 `mod.json` 的 `version`。新增功能升 minor，修复 / 微调升 patch。
+- 提交前自检：所有 `scripts/**/*.js` 过 `node --check`；`require` 路径都能解析；无循环依赖（见文末「验证方式」）。
 - 关键约定：
   - 依赖方向 `main.js → ui → cloud → archive/player/game → store → platform`，下层不能 require 上层。
   - 模块统一用 `exports.xxx = ...`；`require` 要写全，目录必须显式写 `.../index`（Rhino 不解析目录 index）。
@@ -29,7 +30,7 @@ BetterSave 是 Mindustry 的脚本模组，主要功能是：
 ## 当前文件结构
 
 ```text
-src/scripts/
+scripts/
   main.js                    组合根：注册 UI，并在启动和战役退出时触发云同步
 
   platform/                  纯基础设施，无业务、无 UI
@@ -89,7 +90,7 @@ src/scripts/
     iconViewer.js            全量图标网格查看器
 ```
 
-`src/scripts/core/cloud.js` 已删除。所有云同步调用应直接引用：
+`scripts/core/cloud.js` 已删除。所有云同步调用应直接引用：
 
 ```js
 const cloud = require('bettersave/cloud/sync');
@@ -407,16 +408,16 @@ POST 逻辑：
 以下重复或旧版 UI 文件已删除：
 
 ```text
-src/scripts/ui/main.js
-src/scripts/ui/cloudSetting.js
-src/scripts/ui/player.js
-src/scripts/ui/about.js
+scripts/ui/main.js
+scripts/ui/cloudSetting.js
+scripts/ui/player.js
+scripts/ui/about.js
 ```
 
 以下兼容门面已删除：
 
 ```text
-src/scripts/core/cloud.js
+scripts/core/cloud.js
 ```
 
 本次结构重构后，旧的 `core/`、`tools/`、`ui/tools/` 目录已不存在，对应模块迁到 `platform/`、`store/`、`archive/`、`player/`、`game/`、`cloud/providers/`、`ui/dialogs/`、`ui/components/`。如果之后看到旧文档提到这些路径，应以当前结构为准。
@@ -426,26 +427,26 @@ src/scripts/core/cloud.js
 语法检查（bash，推荐）：
 
 ```bash
-find src/scripts -name '*.js' | while read f; do node --check "$f" || echo "FAIL $f"; done
+find scripts -name '*.js' | while read f; do node --check "$f" || echo "FAIL $f"; done
 ```
 
 PowerShell 等价：
 
 ```powershell
-Get-ChildItem -Path src\scripts -Recurse -Filter *.js | ForEach-Object { node --check $_.FullName }
+Get-ChildItem -Path scripts -Recurse -Filter *.js | ForEach-Object { node --check $_.FullName }
 ```
 
 `require` 路径检查：Rhino 不解析目录 index，每个 `require('bettersave/xxx')` 都必须指向真实存在的 `.js` 文件（目录要写成 `.../index`）。新增或重命名文件后列出全部 require，逐个核对：
 
 ```bash
-rg -o "require\('bettersave/[^']+'\)" src/scripts | sort -u
+rg -o "require\('bettersave/[^']+'\)" scripts | sort -u
 ```
 
 旧引用检查（预期无输出）：
 
 ```bash
-rg "bettersave/core/cloud" src/scripts
-rg "cloud\.writeSave|cloud\.getSave|cloud\.removeSave|cloud\.test\(" src/scripts
+rg "bettersave/core/cloud" scripts
+rg "cloud\.writeSave|cloud\.getSave|cloud\.removeSave|cloud\.test\(" scripts
 ```
 
 运行时手动验证建议：
