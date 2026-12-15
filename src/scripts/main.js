@@ -16,6 +16,7 @@ Events.on(ClientLoadEvent, () => {
         ui.register();
         debug.register();
         save.init();
+        save.applyAutoSave();
         control.onCampaignQuit(() => {
             editor.removeFiles();
             cloud.init();

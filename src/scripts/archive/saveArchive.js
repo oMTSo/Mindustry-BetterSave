@@ -5,6 +5,7 @@ const smsf = require('bettersave/archive/smsf');
 const setting = require('bettersave/archive/settingsArchive');
 const control = require('bettersave/game/control');
 const localSyncState = require('bettersave/store/localSyncState');
+const options = require('bettersave/store/options');
 
 
 exports.init = () => {
@@ -18,6 +19,51 @@ exports.displayName = (obj) => {
     if (n == null || n.length == 0) return Core.bundle.get('saveMgr.untitled');
     if (n.charAt(0) == '@') return Core.bundle.get(n.substring(1));
     return n;
+};
+
+// 按“最大存档数”清理最旧的备份；0 表示无限制。
+function compareTimeDesc(a, b) {
+    for (let i = 0; i < 6; i++) {
+        if (a.time[i] !== b.time[i]) return b.time[i] - a.time[i];
+    }
+    return 0;
+}
+
+exports.pruneOldSaves = () => {
+    let max = options.get('maxSaves');
+    if (max == null || max <= 0) return;
+    let lst = exports.readAll();
+    if (lst.length <= max) return;
+    lst.sort(compareTimeDesc);
+    for (let i = max; i < lst.length; i++) {
+        lst[i].remove();
+    }
+};
+
+// 自动保存：按设置的分钟数定期备份；0 表示关闭。
+// 用 Time.run 在主线程上循环调度，避免 Timer 子线程与 Rhino Context 的兼容问题。
+var autoSaveGeneration = 0;
+
+function scheduleAutoSave(gen, intervalSeconds) {
+    Time.run(intervalSeconds, () => {
+        if (gen !== autoSaveGeneration) return;
+        try {
+            if (control.isInMap() && !control.isNetClient()) {
+                exports.make('@saveMgr.name.autoSave').writeToSavePath();
+                print('bettersave auto save complete.');
+            }
+        } catch (e) {
+            print(e);
+        }
+        scheduleAutoSave(gen, intervalSeconds);
+    });
+}
+
+exports.applyAutoSave = () => {
+    autoSaveGeneration++;
+    let minutes = options.get('autoSaveMinutes');
+    if (minutes == null || minutes <= 0) return;
+    scheduleAutoSave(autoSaveGeneration, minutes * 60);
 };
 
 function isBetterSavePath(path, dir) {
@@ -80,6 +126,7 @@ function makeObj(obj) {
         ret.write(path);
         ret.save.path = path;
         ret.save.name = getSaveFileName(ret);
+        exports.pruneOldSaves();
     };
     return ret;
 }

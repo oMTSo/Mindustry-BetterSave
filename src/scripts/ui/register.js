@@ -3,6 +3,7 @@ const mainDialog = require('bettersave/ui/dialogs/main');
 const playerDialog = require('bettersave/ui/dialogs/player');
 const cloudSettingDialog = require('bettersave/ui/dialogs/cloud');
 const aboutDialog = require('bettersave/ui/dialogs/about');
+const optionsDialog = require('bettersave/ui/dialogs/options');
 const inputDialog = require('bettersave/ui/components/input');
 const cloudActions = require('bettersave/ui/cloudActions');
 const profiles = require('bettersave/player/profiles');
@@ -15,6 +16,7 @@ exports.register = () => {
     mainDialog.init();
     playerDialog.init();
     aboutDialog.init();
+    optionsDialog.init();
 
     // 云设置对话框关闭后刷新存档管理界面的云同步按钮。
     cloudSettingDialog.dialog.hidden(() => {
@@ -63,6 +65,12 @@ exports.register = () => {
 
             tt.button('@menu.multiplayer', Icon.players, style, () => {
                 playerDialog.dialog.show();
+            }).marginLeft(4);
+
+            tt.row();
+
+            tt.button('@menu.options', Icon.settings, style, () => {
+                optionsDialog.dialog.show();
             }).marginLeft(4);
 
             tt.row();

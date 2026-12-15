@@ -372,9 +372,9 @@ exports.downloadSavesAsync = (options, onSuccess, onError, onConflict) => {
 
     runBackground(() => {
         checkCancelled(cancelToken);
-        let state = syncState(conf, cancelToken);
-        checkCancelled(cancelToken);
         if (!options.force) {
+            let state = syncState(conf, cancelToken);
+            checkCancelled(cancelToken);
             let reasons = [];
             if (state.localChanged || state.localBaseTime > state.remoteTime) reasons.push('remoteExpired');
             if (state.versionMismatch) reasons.push('versionMismatch');
@@ -384,54 +384,65 @@ exports.downloadSavesAsync = (options, onSuccess, onError, onConflict) => {
                     state: state
                 };
             }
+            return { reasons: null, remoteMeta: state.remote };
         }
-
-        postMain(() => notifyPhase(options, 'transfer'));
         checkCancelled(cancelToken);
-        let api = providers.providerApi(conf);
-        let remoteState = api.readBranchState(conf, cancelToken);
-        let localManifest = localSnapshot.collectLocalFileManifest(cancelToken);
-        let paths = changedRemotePaths(remoteState.meta, localManifest);
-        let progressTotal = downloadProgressTotal(remoteState, paths);
-        checkCancelled(cancelToken);
-        return {
-            reasons: null,
-            remoteFiles: api.readBranchFiles(conf, paths, cancelToken, remoteState.tree, {
-                current: 0,
-                total: progressTotal,
-                onProgress: makeProgressReporter(onProgress, 'download', cancelToken)
-            }),
-            remoteMeta: remoteState.meta || state.remote
-        };
-    }, (result) => {
+        return { reasons: null };
+    }, (check) => {
         if (isTokenCancelled(cancelToken)) {
             if (onError) onError(makeCancelError());
             return;
         }
-        if (result.reasons && result.reasons.length > 0) {
-            if (onConflict) onConflict(result);
+        if (check.reasons && check.reasons.length > 0) {
+            if (onConflict) onConflict(check);
             return;
         }
 
-        try {
+        // 检查已通过（或为强制覆盖）：立即切到下载阶段，避免停留在“检查中”。
+        notifyPhase(options, 'transfer');
+
+        runBackground(() => {
             checkCancelled(cancelToken);
-            control.closeCurrentMap(false);
+            let api = providers.providerApi(conf);
+            let remoteState = api.readBranchState(conf, cancelToken);
+            let localManifest = localSnapshot.collectLocalFileManifest(cancelToken);
+            let paths = changedRemotePaths(remoteState.meta, localManifest);
+            let progressTotal = downloadProgressTotal(remoteState, paths);
             checkCancelled(cancelToken);
-            localSnapshot.replaceLocalFiles(result.remoteFiles, result.remoteMeta);
-            if (result.remoteMeta) {
-                // 下载到本地的存档按当前游戏版本标记；该游戏新版本兼容旧存档。
-                result.remoteMeta.gameVersion = gameVersion.current();
-                localSnapshot.writeLocalMeta(result.remoteMeta);
+            return {
+                remoteFiles: api.readBranchFiles(conf, paths, cancelToken, remoteState.tree, {
+                    current: 0,
+                    total: progressTotal,
+                    onProgress: makeProgressReporter(onProgress, 'download', cancelToken)
+                }),
+                remoteMeta: remoteState.meta || check.remoteMeta
+            };
+        }, (result) => {
+            if (isTokenCancelled(cancelToken)) {
+                if (onError) onError(makeCancelError());
+                return;
             }
-            // 下载替换了本地 config/players，需要让内存中的玩家档案重新读取磁盘。
-            profiles.init();
-            if (!applyLatestLocalSave()) control.reloadSave();
-            print('Download Sync Complete. Files: ' + result.remoteFiles.length);
-            if (onSuccess) onSuccess(result.remoteFiles.length);
-        } catch (e) {
-            if (!exports.isCancelled(e)) print(e);
-            if (onError) onError(e);
-        }
+
+            try {
+                checkCancelled(cancelToken);
+                control.closeCurrentMap(false);
+                checkCancelled(cancelToken);
+                localSnapshot.replaceLocalFiles(result.remoteFiles, result.remoteMeta);
+                if (result.remoteMeta) {
+                    // 下载到本地的存档按当前游戏版本标记；该游戏新版本兼容旧存档。
+                    result.remoteMeta.gameVersion = gameVersion.current();
+                    localSnapshot.writeLocalMeta(result.remoteMeta);
+                }
+                // 下载替换了本地 config/players，需要让内存中的玩家档案重新读取磁盘。
+                profiles.init();
+                if (!applyLatestLocalSave()) control.reloadSave();
+                print('Download Sync Complete. Files: ' + result.remoteFiles.length);
+                if (onSuccess) onSuccess(result.remoteFiles.length);
+            } catch (e) {
+                if (!exports.isCancelled(e)) print(e);
+                if (onError) onError(e);
+            }
+        }, onError);
     }, onError);
 };
 

@@ -4,7 +4,7 @@
 // 也可以直接不调用 debug.register()（见 main.js）。
 const iconViewer = require('bettersave/debug/iconViewer');
 
-exports.enabled = false;
+exports.enabled = true;
 
 exports.register = () => {
     if (!exports.enabled) return;
