@@ -4,11 +4,26 @@
 
 BetterSave 是 Mindustry 的脚本模组，主要功能是：
 
-- 将当前游戏存档、蓝图和必要的战役设置打包成 `.smsf` 备份。
+- 将当前游戏存档、蓝图和必要的战役设置打包成 `.smsf` 备份，并提供快速存档 / 快速读档。
 - 管理多个本地玩家档案。
 - 使用 GitHub 或 Gitee 仓库作为云存档后端，实现覆盖式上传、覆盖式下载和清空云端。传输层会根据文件 hash 增量复用或下载文件。
+- 提供「设置」对话框：最大存档数（超出后自动清理最旧备份）和自动保存间隔。
+- 上传 / 下载前检查本地 / 云端时间和游戏版本，避免误覆盖。
 
 代码入口是 `src/scripts/main.js`。模组加载后会注册 UI，并在启动和战役退出时根据配置询问是否执行云同步。
+
+## 快速上手（新维护者）
+
+- 运行环境：Mindustry 的 Rhino JS（`mod.json` 的 `minGameVersion: 136`，当前开发用 146）。脚本没有构建步骤，`src/` 目录本身就是 mod 内容。
+- 打包：把 `src/` 内容打成一个 zip（`mod.json` 在 zip 根），例如 `build/betterSave vX.Y.Z.zip`，放进 Mindustry 的 `mods` 目录。`build/` 和 `src.zip` 已在 `.gitignore` 中。
+- 改动节奏：小步提交，提交信息用中文，每完成一个功能点提交一次。
+- 版本号：改 `src/mod.json` 的 `version`。新增功能升 minor，修复 / 微调升 patch。
+- 提交前自检：所有 `src/scripts/**/*.js` 过 `node --check`；`require` 路径都能解析；无循环依赖（见文末「验证方式」）。
+- 关键约定：
+  - 依赖方向 `main.js → ui → cloud → archive/player/game → store → platform`，下层不能 require 上层。
+  - 模块统一用 `exports.xxx = ...`；`require` 要写全，目录必须显式写 `.../index`（Rhino 不解析目录 index）。
+  - 不要在模块顶层声明与 Java 类同名的变量（如 `Scl`、`Align`、`Version`），Rhino 会报 redeclaration / 命名冲突。
+  - 需要翻译的文本一律走 bundle key；默认存档名用 `@bundleKey` 形式，由 `saveArchive.displayName()` 在显示时按当前语言翻译。
 
 ## 当前文件结构
 
@@ -26,10 +41,11 @@ src/scripts/
     paths.js                 BetterSave / Mindustry 目录定义与创建
     jsonStore.js             betterSave/config 下 JSON 文件读写
     localSyncState.js        本地同步脏标记（记录本地增删改）
+    options.js               模组选项：最大存档数、自动保存间隔
 
   archive/                   存档领域
     smsf.js                  SMSF 二进制格式读写
-    saveArchive.js           SMSF 备份创建、读取、应用、删除
+    saveArchive.js           SMSF 备份创建/读取/应用/删除；显示名、清理旧备份、自动保存
     settingsArchive.js       战役相关 Core.settings 打包和恢复
     map.js                   地图文件名解析
 
@@ -44,6 +60,7 @@ src/scripts/
     sync.js                  对外入口，编排上传、下载、清空和测试
     config.js                云同步配置读写
     snapshot.js              本地同步快照收集、敏感配置过滤、本地替换
+    gameVersion.js           当前游戏版本读取与远端版本比较
     providers/
       index.js               provider 分发
       github.js              GitHub blob/tree/commit/updateRef/download API
@@ -53,17 +70,22 @@ src/scripts/
     register.js              UI 注册入口，也是唯一的对话框初始化入口
     cloudActions.js          loadfrag 加载/取消/进度 + 上传/下载/清空/测试动作
     dialogs/
-      main.js                存档管理
+      main.js                存档管理；快速存档 / 快速读档
       cloud.js               云同步设置
       player.js              玩家档案管理
       about.js               关于
       saveEdit.js            存档地图编辑
+      options.js             模组设置（最大存档数、自动保存）
     components/
       listView.js            通用列表组件
       input.js               通用输入对话框
       icons.js               自定义图标注册
       metrics.js             响应式尺寸计算
       table.js               Arc 底层按钮/表格构建辅助
+
+  debug/                     可一键关闭的调试工具
+    index.js                 调试入口与开关（exports.enabled）
+    iconViewer.js            全量图标网格查看器
 ```
 
 `src/scripts/core/cloud.js` 已删除。所有云同步调用应直接引用：
@@ -165,11 +187,67 @@ const cloud = require('bettersave/cloud/sync');
 - `本地和云端都有更新`：云端比本地同步基准新，同时本地也检测到未上传修改。
 - `本地和云端一致`：没有检测到任一侧更新。
 
+## 本地存档、设置与调试
+
+### 存档显示名
+
+`archive/saveArchive.js` 的 `displayName(obj)`：
+
+- `obj.name` 为空 → `saveMgr.untitled`（未命名）。
+- 以 `@` 开头 → 视为 bundle key，用 `Core.bundle.get(name.slice(1))` 按当前语言翻译。
+- 其它 → 原样返回。
+
+约定的默认存档名（存进文件的是 `@key`，不是某一种语言的文字）：
+
+- 快速存档：`@saveMgr.name.quickSave`
+- 云同步本地备份：`@saveMgr.name.cloudSave`
+- 自动保存：`@saveMgr.name.autoSave`
+
+存档管理列表和各确认框都用 `displayName` 显示。
+
+### 快速存档 / 快速读档
+
+`ui/dialogs/main.js` 的 `quickSave()` / `quickLoad()`，由设置菜单顶部按钮调用。快速存档不再弹名字输入框。
+
+### 最大存档数
+
+- 选项存在 `store/options.js`（`betterSave/config/options.json`）。
+- 每次 `writeToSavePath()` 后调用 `save.pruneOldSaves()`，按时间删除最旧的备份。
+- `maxSaves` 为 0 表示不限制，默认 20。
+
+### 自动保存
+
+- `saveArchive.applyAutoSave()` 用 `Time.run` 在主线程循环调度，间隔为 `autoSaveMinutes` 分钟。
+- `autoSaveMinutes` 为 0 表示关闭（默认关闭）。
+- 不要在 `Timer` 子线程里跑游戏/脚本逻辑，避免 Rhino Context 问题；设置变更通过自增 `autoSaveGeneration` 取消旧链。
+- 只在「地图内、非联机客户端」时真正保存。
+
+### 游戏版本检查
+
+`cloud/gameVersion.js` 读取当前游戏版本（`Packages.mindustry.core.Version`），并与远端 `meta/sync.json` 的 `gameVersion` 严格比较。缺失或不同都视为不一致，由 `ui/cloudActions.js` 在覆盖前组合进确认文案。
+
+### 调试模块
+
+`debug/` 是可一键关闭的调试工具：
+
+- `debug/index.js` 的 `exports.enabled`（默认 true），置 false 即关闭全部调试入口；也可以不调用 `debug.register()`（见 `main.js`）。
+- `debug/iconViewer.js` 把 `Icon.icons` 全量图标列成网格，点击会打印名字。
+- 显示在设置菜单的「调试」分类。
+
+### UI 结构
+
+`ui/register.js` 的 `@main.title` 分类下按钮顺序：
+
+1. 快速存档 / 快速读档 / 上传 / 下载（快捷操作）
+2. 存档管理 / 云存档选项 / 多玩家 / 设置 / 关于（对话框入口）
+
+「设置」对话框（`ui/dialogs/options.js`）有两个滑块，在对话框关闭时统一保存并生效。
+
 ## 加载界面和取消按钮
 
 Mindustry 自带的 `Vars.ui.loadfrag` 有加载动画、遮罩和内置按钮能力。云同步相关加载状态应优先使用它，不要用新的 `BaseDialog` 替代。
 
-当前通用加载函数在 `main.js` 和 `ui/dialogs/cloud.js` 中都是：
+通用加载函数集中在 `ui/cloudActions.js`：
 
 ```js
 function showLoading(key) {
@@ -339,20 +417,30 @@ src/scripts/core/cloud.js
 
 ## 验证方式
 
-语法检查：
+语法检查（bash，推荐）：
+
+```bash
+find src/scripts -name '*.js' | while read f; do node --check "$f" || echo "FAIL $f"; done
+```
+
+PowerShell 等价：
 
 ```powershell
 Get-ChildItem -Path src\scripts -Recurse -Filter *.js | ForEach-Object { node --check $_.FullName }
 ```
 
-引用检查：
+`require` 路径检查：Rhino 不解析目录 index，每个 `require('bettersave/xxx')` 都必须指向真实存在的 `.js` 文件（目录要写成 `.../index`）。新增或重命名文件后列出全部 require，逐个核对：
 
-```powershell
-rg "bettersave/core/cloud" src\scripts
-rg "cloud\.writeSave|cloud\.getSave|cloud\.removeSave|cloud\.test\(" src\scripts
+```bash
+rg -o "require\('bettersave/[^']+'\)" src/scripts | sort -u
 ```
 
-预期不应有输出。
+旧引用检查（预期无输出）：
+
+```bash
+rg "bettersave/core/cloud" src/scripts
+rg "cloud\.writeSave|cloud\.getSave|cloud\.removeSave|cloud\.test\(" src/scripts
+```
 
 运行时手动验证建议：
 
@@ -376,6 +464,13 @@ rg "cloud\.writeSave|cloud\.getSave|cloud\.removeSave|cloud\.test\(" src\scripts
 4. 点击取消后加载界面应关闭。
 5. 如果后台测试稍后返回，不应再弹出“测试成功”或“测试失败”。
 
+新功能相关的手动验证：
+
+1. 设置菜单顶部四个快捷按钮：快速存档直接生成名为「快速存档」的备份；快速读档用最新备份覆盖当前存档。
+2. `设置 -> 存档 -> 设置`：把最大存档数调小，保存后做一次备份，确认最旧的备份被删除。
+3. `设置 -> 存档 -> 设置`：打开自动保存（例如 1 分钟），确认间隔后生成「自动存档」；调回 0 能关闭。
+4. 云存档下载：在警告框点确认后应立即切到「正在从云存档下载」，不再长时间停在「检查中」。
+
 Git 状态注意事项：
 
 - 这个仓库在 Windows 下可能出现 `LF will be replaced by CRLF` 或工作区 `mixed` 换行提示。
@@ -392,9 +487,9 @@ git diff --check
 
 结构分层已经落地，依赖方向为 `main.js → ui → cloud → archive/player/game → store → platform`，下层不允许 require 上层。后续建议：
 
-1. 给上传/下载加载界面增加更细的阶段提示（当前已支持 `1/3` 文件进度）。
-2. 为 `store/paths.js` 增加设备名称等可配置项。
-3. 增加更细粒度的 GitHub/Gitee API 错误解释。
-4. 如继续扩展 UI，可为对话框引入 `create()` 工厂，彻底去掉模块级单例和 `init()`。
+1. 增加设备名称等可配置项（可放在 `store/options.js` 或设置对话框）。
+2. 增加更细粒度的 GitHub/Gitee API 错误解释。
+3. 如继续扩展 UI，可为对话框引入 `create()` 工厂，彻底去掉模块级单例和 `init()`。
+4. 自动保存的打包阶段目前仍在主线程；若大存档卡顿，可考虑把「读文件 + 打包」挑到后台线程（游戏自身那次保存无法挑）。
 
 改动涉及云同步、存档替换、token 过滤时，每一步都应进游戏验证上传和下载。不要一次性大改全部 require。

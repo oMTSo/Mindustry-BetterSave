@@ -8,12 +8,14 @@ BetterSave 是一个 Mindustry 脚本模组，运行在 Mindustry 的 JavaScript
 
 核心目标：
 
-- 在游戏内创建、恢复、编辑和删除本地 `.smsf` 存档备份。
+- 在游戏内创建、恢复、编辑和删除本地 `.smsf` 存档备份，并提供快速存档 / 快速读档。
 - 管理多个本地玩家档案，并在不同档案间切换。
 - 使用 GitHub 或 Gitee 仓库作为云存档后端。
 - 云同步保持“覆盖式同步”语义：上传是本地覆盖云端，下载是云端覆盖本地。
 - 传输层使用文件 hash 做增量传输，减少手机等慢设备上的重复上传和下载。
 - 在 UI 中提供测试、上传、下载、清空云端、取消和进度显示。
+- 提供最大存档数（自动清理最旧备份）和自动保存设置。
+- 上传 / 下载前检查本地 / 云端时间与游戏版本。
 
 当前不做自动合并，也不做逐文件冲突合并。多设备同时修改时，由用户根据提示选择上传覆盖云端或下载覆盖本地。
 
@@ -36,6 +38,7 @@ src/
     game/
     cloud/
     ui/
+    debug/
 ```
 
 脚本入口是 `src/scripts/main.js`。Mindustry 加载模组后，`main.js` 注册 UI，初始化存档与云同步配置，并在启动和战役退出时根据配置触发云端检查或上传提示。
@@ -62,6 +65,7 @@ betterSave/config/cloudsave.json   云同步配置，包含云存档 token，只
 betterSave/config/sync.json        本地同步元数据
 betterSave/config/editor.json      地图编辑器临时文件清理状态
 betterSave/config/player.json      多玩家档案状态
+betterSave/config/options.json     模组选项：最大存档数、自动保存间隔
 ```
 
 `cloudsave.json`、`sync.json`、`editor.json` 不参与云端同步。`cloudsave.json` 包含 token，绝不能上传到云端仓库。
@@ -71,8 +75,8 @@ betterSave/config/player.json      多玩家档案状态
 `main.js` 在 `ClientLoadEvent` 后延迟执行初始化：
 
 1. 调用 `editor.removeFiles()` 清理上次编辑残留临时文件。
-2. 注册设置菜单 UI：`ui.register()`。
-3. 初始化本地备份模块：`save.init()`。
+2. 注册设置菜单 UI：`ui.register()`；注册调试入口：`debug.register()`。
+3. 初始化本地备份模块：`save.init()`，并按选项启动自动保存：`save.applyAutoSave()`。
 4. 注册战役退出监听：
    - 退出战役后清理编辑器临时文件。
    - 初始化云配置。
@@ -164,6 +168,18 @@ cloud.isCancelled(e);
 - 上传 hash 基于“即将上传的数据”，玩家档案会先清洗 token。
 - 下载判断 hash 基于“本地实际文件”，用于避免强制下载时误保留已经被本地修改的文件。
 
+### `cloud/gameVersion.js`
+
+游戏版本检查。
+
+职责：
+
+- 用 `Packages.mindustry.core.Version.buildString()` 读取当前游戏版本。
+- 从远端 `meta/sync.json` 取出云端存档版本。
+- 严格全等比较；云端缺失版本记录时视为不一致。
+
+上传 / 下载前由 `ui/cloudActions.js` 据此组合二次确认文案。
+
 ### `cloud/providers/github.js`
 
 GitHub Git Data API 封装层。
@@ -247,6 +263,21 @@ JSON 配置存储。
 
 - `markLocalChanged()`：记录本地同步内容发生增删改的时间点，供删除类变更的冲突检测使用。因为处于最底层，`archive/`、`player/`、`cloud/` 都可以依赖它。
 
+### `store/options.js`
+
+模组选项读写。
+
+字段：
+
+```js
+{
+  maxSaves: 20,          // 0 表示无限制
+  autoSaveMinutes: 0     // 0 表示关闭自动保存
+}
+```
+
+存取文件为 `betterSave/config/options.json`。`saveArchive` 的清理和自动保存都从这里读值。
+
 ### `archive/saveArchive.js`
 
 `.smsf` 存档归档层。
@@ -256,6 +287,9 @@ JSON 配置存储。
 - 创建当前游戏状态备份。
 - 读取、写入、应用、删除 `.smsf`。
 - 恢复备份时关闭当前地图、清空原始存档和蓝图目录、写入归档内文件、恢复战役设置、重载 Mindustry 状态。
+- `displayName(obj)`：解析存档显示名（空名 -> 未命名，`@bundleKey` -> 按当前语言翻译）。
+- `pruneOldSaves()`：按最大存档数删除最旧备份。
+- `applyAutoSave()`：按选项用 `Time.run` 在主线程循环调度自动保存。
 
 备份内容包括：
 
@@ -381,18 +415,13 @@ UTF-8 字符串与 Java byte[] 转换工具。
 
 ### `ui/register.js`
 
-UI 注册入口。
+UI 注册入口，也是唯一的对话框初始化入口。
 
 职责：
 
 - 向 Mindustry 设置菜单添加 `存档` 分类。
-- 注册四个入口：
-  - 存档管理
-  - 多玩家
-  - 云存档选项
-  - 关于
-- 提供通用 `button()` 和 `table()` 辅助函数。
-- 在星球 UI 打开时显示当前玩家提示。
+- 注册按钮（顺序）：快速存档 / 快速读档 / 上传 / 下载 / 存档管理 / 云存档选项 / 多玩家 / 设置 / 关于。
+- 初始化各对话框，并在星球 UI 打开时显示当前玩家提示。
 
 ### `ui/dialogs/main.js`
 
@@ -440,6 +469,16 @@ UI 注册入口。
 
 - 显示图标、名称、版本和描述。
 
+### `ui/dialogs/options.js`
+
+模组设置对话框。
+
+功能：
+
+- 最大存档数滑块（0–100，0 为无限制）。
+- 自动保存间隔滑块（0–90 分钟，0 为关闭）。
+- 关闭对话框时统一写盘并生效：`options.write(...)`、`save.pruneOldSaves()`、`save.applyAutoSave()`。
+
 ### `ui/cloudActions.js`
 
 云同步 UI 动作层。
@@ -464,6 +503,39 @@ icons.js      自定义图标加载
 table.js      Arc 底层按钮/表格构建辅助
 metrics.js    响应式尺寸计算
 ```
+
+### `debug/*`
+
+可一键关闭的调试工具。
+
+- `debug/index.js`：`exports.enabled` 总开关，`register()` 在设置菜单加「调试」分类。
+- `debug/iconViewer.js`：把 `Icon.icons` 全量图标列成网格，点击打印名字。
+
+## 本地存档、快速操作与设置
+
+### 存档显示名
+
+`archive/saveArchive.js` 的 `displayName(obj)` 统一解析存档显示名：
+
+- 空名 -> `saveMgr.untitled`（未命名）。
+- `@` 开头 -> 视为 bundle key，按当前语言翻译。
+- 其它 -> 原样返回。
+
+默认名在文件里存的是 `@bundleKey`，显示时随游戏语言变化：
+
+- 快速存档：`@saveMgr.name.quickSave`
+- 云存档本地备份：`@saveMgr.name.cloudSave`
+- 自动存档：`@saveMgr.name.autoSave`
+
+存档管理列表和各确认框都走这个函数。
+
+### 最大存档数
+
+`options.maxSaves` 默认 20，0 为无限制。每次 `writeToSavePath()` 后调用 `save.pruneOldSaves()`，按时间删除超出上限的最旧备份。
+
+### 自动保存
+
+`save.applyAutoSave()` 用 `Time.run` 在主线程循环调度，间隔为 `options.autoSaveMinutes` 分钟（0 为关闭，默认关闭）。设置变化时自增 `autoSaveGeneration` 取消旧链。只在「地图内、非联机客户端」时真正保存；不要在 `Timer` 子线程里跑游戏逻辑。
 
 ## 云同步语义
 
@@ -728,11 +800,13 @@ Mindustry 设置菜单：
 设置 -> 存档
 ```
 
-包含：
+包含（按钮顺序）：
 
+- 快速存档 / 快速读档 / 上传 / 下载（快捷操作）
 - 存档管理
-- 多玩家
 - 云存档选项
+- 多玩家
+- 设置
 - 关于
 
 云同步也可能在以下时机被触发：
