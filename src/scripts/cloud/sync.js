@@ -428,6 +428,8 @@ exports.downloadSavesAsync = (options, onSuccess, onError, onConflict) => {
                 control.closeCurrentMap(false);
                 checkCancelled(cancelToken);
                 localSnapshot.replaceLocalFiles(result.remoteFiles, result.remoteMeta);
+                // 下载可能带来大量备份，按最大存档数立即清理一次。
+                save.pruneOldSaves();
                 if (result.remoteMeta) {
                     // 下载到本地的存档按当前游戏版本标记；该游戏新版本兼容旧存档。
                     result.remoteMeta.gameVersion = gameVersion.current();

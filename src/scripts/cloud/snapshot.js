@@ -11,7 +11,8 @@ const syncConfigName = 'sync';
 const syncConfigFile = 'sync.json';
 const remoteSyncPath = 'meta/sync.json';
 const archivedCloudConfigPath = '../bettersave/config/cloudsave.json';
-const ignoredConfigFiles = [cloudConfigFile, syncConfigFile, 'editor.json'];
+// 这些是设备本地状态，不参与云同步：本地 token、本地同步元数据、编辑器临时状态、模组选项。
+const ignoredConfigFiles = [cloudConfigFile, syncConfigFile, 'editor.json', 'options.json'];
 
 function isSyncedPath(path) {
     return path.startsWith('config/') || path.startsWith('saves/') || path.startsWith('players/');
@@ -176,7 +177,7 @@ function readLocalFilesInDir(dir, prefix, options, cancelToken) {
 function writeDownloadedFile(remotePath, data) {
     checkSafeRemotePath(remotePath);
     if (!isSyncedPath(remotePath)) return;
-    if (remotePath == 'config/' + cloudConfigFile) return;
+    if (remotePath.startsWith('config/') && ignoredConfigFiles.includes(remotePath.substring(7))) return;
 
     if (remotePath.startsWith('config/')) {
         fs.writeFile(paths.configDir + '/' + remotePath.substring(7), data);

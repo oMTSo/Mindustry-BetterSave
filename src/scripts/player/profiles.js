@@ -127,6 +127,8 @@ function makeObj(obj) {
             self.readFiles();
             self.apply();
             self.remove();
+            // 目标玩家的备份已恢复到 saves 目录，按最大存档数清理一次。
+            save.pruneOldSaves();
         }
 
         ret.save.path = null;

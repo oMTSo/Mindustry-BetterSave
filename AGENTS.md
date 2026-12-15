@@ -111,7 +111,7 @@ const cloud = require('bettersave/cloud/sync');
 1. 主线程保存当前游戏状态并生成一份 `cloudsave` 本地 `.smsf` 备份。
 2. 后台线程读取远端 `meta/sync.json`，如果远端比本地上次同步更新，则回主线程提示“本地过期”。
 3. 用户确认覆盖后，后台线程扫描本地 `betterSave/config`、`betterSave/saves`、`betterSave/players`。
-4. 过滤 `config/cloudsave.json`、`config/sync.json` 和 `config/editor.json`，避免上传本地 token、本地状态文件和编辑器临时清理状态。
+4. 过滤设备本地文件：`config/cloudsave.json`、`config/sync.json`、`config/editor.json`、`config/options.json`，避免上传本地 token、本地状态、编辑器临时状态和模组选项。
 5. 清洗玩家 `.smsf` 中历史残留的 `../bettersave/config/cloudsave.json`。
 6. 对清洗后的上传数据计算 SHA-256，并读取远端 `meta/sync.json` 中的 `files` manifest。
 7. 如果同路径文件 hash 未变化且远端 manifest 有 `blobSha`，复用该 blob；只有变化文件才需要上传。
@@ -213,8 +213,12 @@ const cloud = require('bettersave/cloud/sync');
 ### 最大存档数
 
 - 选项存在 `store/options.js`（`betterSave/config/options.json`）。
-- 每次 `writeToSavePath()` 后调用 `save.pruneOldSaves()`，按时间删除最旧的备份。
 - `maxSaves` 为 0 表示不限制，默认 20。
+- 所有会向 `betterSave/saves` 产生备份的路径都要调用 `save.pruneOldSaves()`（按时间删最旧）：
+  - `saveArchive.writeToSavePath()`（快速存档 / 手动备份 / 自动保存 / 云上传前的本地备份）。
+  - 云下载完成后（`cloud/sync.js`）。
+  - 玩家切换恢复备份后（`player/profiles.js`）。
+- `config/options.json` 是本地设置，不参与云同步；否则云下载会把它当成“远端没有的文件”删掉，重置设置。
 
 ### 自动保存
 
@@ -378,8 +382,7 @@ cloud.checkRemoteUpdateAsync(onSuccess, onError);
 
 已实现的防护：
 
-- `cloud/snapshot.js` 上传时跳过 `config/cloudsave.json`。
-- `cloud/snapshot.js` 上传和本地更新时间判断时跳过 `config/sync.json` 和 `config/editor.json`。
+- `cloud/snapshot.js` 跳过设备本地文件：`config/cloudsave.json`（token）、`config/sync.json`、`config/editor.json`、`config/options.json`；上传、本地更新时间判断、下载写入都跳过。
 - 上传玩家 `.smsf` 前会过滤历史残留的 `../bettersave/config/cloudsave.json`。
 - 下载替换本地配置时会保留本机的 `config/cloudsave.json`。
 

@@ -155,7 +155,7 @@ cloud.isCancelled(e);
 职责：
 
 - 扫描本地同步目录：`config/`、`saves/`、`players/`。
-- 跳过敏感和本地状态文件：`config/cloudsave.json`、`config/sync.json`、`config/editor.json`。
+- 跳过敏感和本地状态文件：`config/cloudsave.json`、`config/sync.json`、`config/editor.json`、`config/options.json`（上传、本地更新时间判断和下载写入都跳过）。
 - 上传玩家 `.smsf` 前清洗历史残留的 `../bettersave/config/cloudsave.json`。
 - 计算文件 SHA-256。
 - 生成 `meta/sync.json` 的 version 2 manifest。
@@ -531,7 +531,13 @@ metrics.js    响应式尺寸计算
 
 ### 最大存档数
 
-`options.maxSaves` 默认 20，0 为无限制。每次 `writeToSavePath()` 后调用 `save.pruneOldSaves()`，按时间删除超出上限的最旧备份。
+`options.maxSaves` 默认 20，0 为无限制。`save.pruneOldSaves()` 按时间删除超出上限的最旧备份，在所有会向 `saves` 目录产生备份的路径上调用：
+
+- `writeToSavePath()`（快速存档 / 手动备份 / 自动保存 / 云上传前的本地备份）。
+- 云下载完成后（`cloud/sync.js`）。
+- 玩家切换恢复备份后（`player/profiles.js`）。
+
+`config/options.json` 不参与云同步，避免下载把它当作“远端不存在的文件”删除而重置设置。
 
 ### 自动保存
 
@@ -646,6 +652,7 @@ metrics.js    响应式尺寸计算
    - 跳过 `config/cloudsave.json`。
    - 跳过 `config/sync.json`。
    - 跳过 `config/editor.json`。
+   - 跳过 `config/options.json`。
    - 清洗玩家 `.smsf` 中历史残留的 token 配置文件。
 8. 对清洗后的数据计算 SHA-256。
 9. 读取远端 `meta/sync.json`。
@@ -786,6 +793,7 @@ betterSave/config/cloudsave.json
 - 不上传 `config/cloudsave.json`。
 - 不上传 `config/sync.json`。
 - 不上传 `config/editor.json`。
+- 不上传 `config/options.json`（本地设置）。
 - 玩家 `.smsf` 上传前必须清理历史残留的 `../bettersave/config/cloudsave.json`。
 - 下载替换本地配置时必须保留本机 `config/cloudsave.json`。
 - 远端路径写入本地前必须检查，拒绝包含 `..` 或绝对路径的远端路径。
