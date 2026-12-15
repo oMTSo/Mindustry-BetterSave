@@ -14,7 +14,7 @@ BetterSave 是 Mindustry 的脚本模组，主要功能是：
 
 ## 快速上手（新维护者）
 
-- 运行环境：Mindustry 的 Rhino JS（`mod.json` 的 `minGameVersion: 136`，当前开发用 146）。脚本没有构建步骤，`src/` 目录本身就是 mod 内容。
+- 运行环境：Mindustry 的 Rhino JS（`mod.json` 的 `minGameVersion: 136`；实测运行环境为 Steam 版 160.8）。脚本没有构建步骤，`src/` 目录本身就是 mod 内容。
 - 打包：把 `src/` 内容打成一个 zip（`mod.json` 在 zip 根），例如 `build/betterSave vX.Y.Z.zip`，放进 Mindustry 的 `mods` 目录。`build/` 和 `src.zip` 已在 `.gitignore` 中。
 - 改动节奏：小步提交，提交信息用中文，每完成一个功能点提交一次。
 - 版本号：改 `src/mod.json` 的 `version`。新增功能升 minor，修复 / 微调升 patch。
@@ -23,6 +23,7 @@ BetterSave 是 Mindustry 的脚本模组，主要功能是：
   - 依赖方向 `main.js → ui → cloud → archive/player/game → store → platform`，下层不能 require 上层。
   - 模块统一用 `exports.xxx = ...`；`require` 要写全，目录必须显式写 `.../index`（Rhino 不解析目录 index）。
   - 不要在模块顶层声明与 Java 类同名的变量（如 `Scl`、`Align`、`Version`），Rhino 会报 redeclaration / 命名冲突。
+  - Arc 的 `Table` **没有** `pad()`；表格自身内边距用 `margin()`，`pad()` 只存在于 `Cell`（`add()` / `defaults()` 的返回值）上。写错会在运行时抛 `Cannot find function pad in object Table`，并中断 `register()` 导致整个菜单不显示。
   - 需要翻译的文本一律走 bundle key；默认存档名用 `@bundleKey` 形式，由 `saveArchive.displayName()` 在显示时按当前语言翻译。
 
 ## 当前文件结构

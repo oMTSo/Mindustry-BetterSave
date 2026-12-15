@@ -38,7 +38,7 @@ exports.init = () => {
 
     optionsDialog = new Packages.mindustry.ui.dialogs.BaseDialog('@options.title');
     optionsDialog.cont.defaults().left();
-    optionsDialog.cont.pad(14);
+    optionsDialog.cont.margin(14);
 
     maxSlider = addSliderRow(optionsDialog.cont, 'options.maxSaves', 0, 100, conf.maxSaves, maxSavesText);
     autoSlider = addSliderRow(optionsDialog.cont, 'options.autoSave', 0, 90, conf.autoSaveMinutes, autoSaveText);
