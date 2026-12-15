@@ -1,10 +1,11 @@
 // 存档管理对话框：展示本地备份，提供备份、恢复、编辑和云同步入口。
-const listView = require("bettersave/ui/tools/listView");
-const saveEditDialog = require("bettersave/ui/tools/saveEdit");
-const cloudSettingDialog = require("bettersave/ui/cloudSettingDialog");
-const inputDialog = require("bettersave/ui/tools/input");
-const cloud = require("bettersave/cloud/index");
-const save = require("bettersave/core/save");
+const listView = require("bettersave/ui/components/listView");
+const saveEditDialog = require("bettersave/ui/dialogs/saveEdit");
+const inputDialog = require("bettersave/ui/components/input");
+const cloudActions = require("bettersave/ui/cloudActions");
+const metrics = require("bettersave/ui/components/metrics");
+const cloud = require("bettersave/cloud/sync");
+const save = require("bettersave/archive/saveArchive");
 
 var mainDialog = null;
 
@@ -23,8 +24,6 @@ exports.init = () => {
     cloud.init();
     save.init();
     saveEditDialog.init([Vars.ui.settings, mainDialog]);
-    cloudSettingDialog.init();
-    inputDialog.init();
 
     let rebuildAfterCloudSync = () => {
         cloud.init();
@@ -34,13 +33,9 @@ exports.init = () => {
     let updateButtons = () => {
         mainDialog.dialog.buttons.clearChildren();
 
-        let width = 210;
+        let width = metrics.buttonWidth();
         if (cloud.isEnable()) {
-            let screenW = Core.graphics.getWidth();
-            let totalNeeded = 3 * 210 * Packages.arc.scene.ui.layout.Scl.scl(1.0);
-            if (screenW < totalNeeded) {
-                width = (screenW / Packages.arc.scene.ui.layout.Scl.scl(1.0) - 40) / 3;
-            }
+            width = metrics.fittingButtonWidth(3);
         }
 
         mainDialog.dialog.buttons.button("@back", Icon.left, () => {
@@ -48,29 +43,33 @@ exports.init = () => {
         }).size(width, 64);
 
         if (cloud.isEnable()) {
-            cloudSettingDialog.createUploadBtn(mainDialog, rebuildAfterCloudSync).size(width, 64);
-            cloudSettingDialog.createDownloadBtn(mainDialog, rebuildAfterCloudSync).size(width, 64);
+            let guard = () => cloudActions.checkConfigured();
+            cloudActions.uploadButton(mainDialog.dialog.buttons, { guard: guard, onDone: rebuildAfterCloudSync }).size(width, 64);
+            cloudActions.downloadButton(mainDialog.dialog.buttons, { guard: guard, onDone: rebuildAfterCloudSync }).size(width, 64);
         }
     };
 
     updateButtons();
 
-    cloudSettingDialog.dialog.hidden(() => {
+    exports.refresh = () => {
         cloud.init();
         updateButtons();
         mainDialog.rebuild();
-    });
+    };
 
     saveEditDialog.dialog.hidden(() => {
         if (saveEditDialog.needRebuild() && saveEditDialog.modified()) mainDialog.rebuild();
     });
 
     mainDialog.shown(() => {
+        // 每次打开都重新读盘，保证显示的是最新数据。
+        cloud.init();
+        save.init();
         updateButtons();
         mainDialog.rebuild();
     });
 
-    mainDialog.rebuilt(() => {
+    mainDialog.render(() => {
 
         mainDialog.listCase('[accent]' + Core.bundle.get('saveMgr.currentSave'), '[lightgray]' + ((!cloud.isEnable()) ? Core.bundle.get('saveMgr.currentSave.local') : Core.bundle.get('saveMgr.currentSave.cloud')), Icon.save, () => { }, [
             {
@@ -154,4 +153,3 @@ exports.init = () => {
     exports.dialog = mainDialog;
 };
 
-exports.dialog = mainDialog;

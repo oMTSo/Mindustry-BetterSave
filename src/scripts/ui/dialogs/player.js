@@ -1,7 +1,7 @@
 // 玩家档案对话框：管理多个本地玩家档案并执行切换。
-const listView = require("bettersave/ui/tools/listView");
-const inputDialog = require("bettersave/ui/tools/input");
-const player = require("bettersave/core/player");
+const listView = require("bettersave/ui/components/listView");
+const inputDialog = require("bettersave/ui/components/input");
+const player = require("bettersave/player/profiles");
 
 var playerDialog = null;
 
@@ -10,7 +10,6 @@ exports.init = () => {
     playerDialog.setTitle("@multiplayer.title");
 
     player.init();
-    inputDialog.init();
 
     playerDialog.button("@multiplayer.addPlayer", Icon.add, () => {
         inputDialog.begin(Core.bundle.get('multiplayer.newPlayerName'), '', Core.bundle.get('multiplayer.newPlayerName'), (v) => {
@@ -23,9 +22,13 @@ exports.init = () => {
         });
     }).size(210, 64);
 
-    playerDialog.shown(playerDialog.rebuild);
+    // 每次打开都从磁盘重新读取玩家档案，避免下载等外部改动后显示过期数据。
+    playerDialog.shown(() => {
+        player.init();
+        playerDialog.rebuild();
+    });
 
-    playerDialog.rebuilt(() => {
+    playerDialog.render(() => {
         let lst = player.read();
         let current = player.current();
 
@@ -108,4 +111,3 @@ exports.init = () => {
     exports.dialog = playerDialog;
 };
 
-exports.dialog = playerDialog;

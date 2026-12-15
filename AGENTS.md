@@ -14,44 +14,62 @@ BetterSave 是 Mindustry 的脚本模组，主要功能是：
 
 ```text
 src/scripts/
-  main.js                    模组入口
+  main.js                    组合根：注册 UI，并在启动和战役退出时触发云同步
 
-  cloud/
-    index.js                 云同步对外入口，编排上传、下载、清空和测试
-    cloudConfig.js           云同步配置读写
-    localSnapshot.js         本地同步快照收集、敏感配置过滤、本地替换
-    githubGitApi.js          GitHub blob/tree/commit/updateRef/download API
-    giteeGitApi.js           Gitee tree/blob/read 和 commits actions 写入 API
-
-  core/
-    config.js                BetterSave 路径和 JSON 配置读写
-    control.js               保存当前地图、关闭地图、监听退出、重载存档
-    editor.js                地图编辑器桥接
-    map.js                   地图文件名解析
-    player.js                多玩家档案切换
-    save.js                  SMSF 备份创建、读取、应用、删除
-    setting.js               战役相关 Core.settings 打包和恢复
-    smsf.js                  SMSF 二进制格式读写
-
-  tools/
+  platform/                  纯基础设施，无业务、无 UI
     file.js                  文件读写工具
     http.js                  HTTP GET/POST 工具，POST 有 Java URLConnection fallback
-    type.js                  UTF-8 字符串和 byte[] 转换
+    types.js                 UTF-8 字符串和 byte[] 转换
     version.js               版本信息读取
 
+  store/                     路径与持久化
+    paths.js                 BetterSave / Mindustry 目录定义与创建
+    jsonStore.js             betterSave/config 下 JSON 文件读写
+    localSyncState.js        本地同步脏标记（记录本地增删改）
+
+  archive/                   存档领域
+    smsf.js                  SMSF 二进制格式读写
+    saveArchive.js           SMSF 备份创建、读取、应用、删除
+    settingsArchive.js       战役相关 Core.settings 打包和恢复
+    map.js                   地图文件名解析
+
+  player/
+    profiles.js              多玩家档案切换（通过 onChange 通知 UI）
+
+  game/                      Mindustry 运行态桥接
+    control.js               保存当前地图、关闭地图、监听退出、重载存档
+    editor.js                地图编辑器桥接
+
+  cloud/                     云同步
+    sync.js                  对外入口，编排上传、下载、清空和测试
+    config.js                云同步配置读写
+    snapshot.js              本地同步快照收集、敏感配置过滤、本地替换
+    providers/
+      index.js               provider 分发
+      github.js              GitHub blob/tree/commit/updateRef/download API
+      gitee.js               Gitee tree/blob/read 和 commits actions 写入 API
+
   ui/
-    ui.js                    UI 注册入口
-    mainDialog.js            存档管理
-    cloudSettingDialog.js    云同步设置
-    playerDialog.js          玩家档案管理
-    aboutDialog.js           关于
-    tools/                   通用 UI 组件
+    register.js              UI 注册入口，也是唯一的对话框初始化入口
+    cloudActions.js          loadfrag 加载/取消/进度 + 上传/下载/清空/测试动作
+    dialogs/
+      main.js                存档管理
+      cloud.js               云同步设置
+      player.js              玩家档案管理
+      about.js               关于
+      saveEdit.js            存档地图编辑
+    components/
+      listView.js            通用列表组件
+      input.js               通用输入对话框
+      icons.js               自定义图标注册
+      metrics.js             响应式尺寸计算
+      table.js               Arc 底层按钮/表格构建辅助
 ```
 
 `src/scripts/core/cloud.js` 已删除。所有云同步调用应直接引用：
 
 ```js
-const cloud = require('bettersave/cloud/index');
+const cloud = require('bettersave/cloud/sync');
 ```
 
 ## 云同步设计
@@ -151,7 +169,7 @@ const cloud = require('bettersave/cloud/index');
 
 Mindustry 自带的 `Vars.ui.loadfrag` 有加载动画、遮罩和内置按钮能力。云同步相关加载状态应优先使用它，不要用新的 `BaseDialog` 替代。
 
-当前通用加载函数在 `main.js` 和 `ui/cloudSettingDialog.js` 中都是：
+当前通用加载函数在 `main.js` 和 `ui/dialogs/cloud.js` 中都是：
 
 ```js
 function showLoading(key) {
@@ -174,22 +192,12 @@ function hideLoading() {
 
 云存档测试、上传、下载都使用 Mindustry 原生 `loadfrag` 取消按钮。
 
-测试按钮的取消只取消当前 UI 等待，不会真正中断已经发出的 HTTP 请求：
-
-```js
-function showCancelableTestLoading(onCancel) {
-    showLoading('cloudConfig.test');
-    Vars.ui.loadfrag.setButton(() => {
-        hideLoading();
-        onCancel();
-    });
-}
-```
+测试按钮的取消只取消当前 UI 等待，不会真正中断已经发出的 HTTP 请求。加载与取消按钮的实现集中在 `ui/cloudActions.js` 的 `test()` 中：先 `loadfrag.show`，再 `loadfrag.setButton`，取消时只隐藏加载层并置忽略标记。
 
 测试取消的性质：
 
 - 取消按钮只取消当前 UI 等待，不会真正中断已经发出的 HTTP 请求。
-- 后台线程结束后会回调到主线程，但 `cloudSettingDialog.js` 用 `testLoadingId` 和 `cancelled` 标记忽略过期回调，因此不会再弹“测试成功/测试失败”。
+- 后台线程结束后会回调到主线程，但 `ui/cloudActions.js` 用 `testLoadingId` 和 `cancelled` 标记忽略过期回调，因此不会再弹“测试成功/测试失败”。
 - 连续点击测试时，旧请求返回也会被 `testLoadingId` 忽略，避免旧结果覆盖新结果。
 
 上传和下载取消通过 `cloud.createCancelToken()` 实现。不能只隐藏 UI，因为上传/下载会修改本地或云端状态。取消检查边界包括：
@@ -209,7 +217,7 @@ function showCancelableTestLoading(onCancel) {
 
 ## Git 后端 API 注意事项
 
-当前支持 GitHub 和 Gitee。`cloud/index.js` 通过 `providerApi(conf)` 分发到对应 provider，provider 需要实现同一组函数：
+当前支持 GitHub 和 Gitee。`cloud/sync.js` 通过 `providers.providerApi(conf)`（定义在 `cloud/providers/index.js`）分发到对应 provider，provider 需要实现同一组函数：
 
 ```js
 testRepository(conf)
@@ -264,7 +272,7 @@ Gitee 上传进度表示“本次准备提交的新增或变化数据文件数�
   - 创建需要上传的 blob/tree/commit
   - 扫描本地同步文件
 
-`cloud/index.js` 中通过 `Packages.arc.util.Threads.thread` 执行后台任务，并用 `Core.app.post` 回到主线程调用 UI 回调。
+`cloud/sync.js` 中通过 `Packages.arc.util.Threads.thread` 执行后台任务，并用 `Core.app.post` 回到主线程调用 UI 回调。
 
 UI 调用应使用异步 API：
 
@@ -291,8 +299,8 @@ cloud.checkRemoteUpdateAsync(onSuccess, onError);
 
 已实现的防护：
 
-- `cloud/localSnapshot.js` 上传时跳过 `config/cloudsave.json`。
-- `cloud/localSnapshot.js` 上传和本地更新时间判断时跳过 `config/sync.json` 和 `config/editor.json`。
+- `cloud/snapshot.js` 上传时跳过 `config/cloudsave.json`。
+- `cloud/snapshot.js` 上传和本地更新时间判断时跳过 `config/sync.json` 和 `config/editor.json`。
 - 上传玩家 `.smsf` 前会过滤历史残留的 `../bettersave/config/cloudsave.json`。
 - 下载替换本地配置时会保留本机的 `config/cloudsave.json`。
 
@@ -300,7 +308,7 @@ cloud.checkRemoteUpdateAsync(onSuccess, onError);
 
 ## HTTP 层注意事项
 
-`tools/http.js` 当前只保留 GET 和 POST。
+`platform/http.js` 当前只保留 GET 和 POST。
 
 POST 逻辑：
 
@@ -327,7 +335,7 @@ src/scripts/ui/about.js
 src/scripts/core/cloud.js
 ```
 
-如果之后看到旧文档提到这些文件，应以当前结构为准。
+本次结构重构后，旧的 `core/`、`tools/`、`ui/tools/` 目录已不存在，对应模块迁到 `platform/`、`store/`、`archive/`、`player/`、`game/`、`cloud/providers/`、`ui/dialogs/`、`ui/components/`。如果之后看到旧文档提到这些路径，应以当前结构为准。
 
 ## 验证方式
 
@@ -382,13 +390,11 @@ git diff --check
 
 ## 后续重构建议
 
-优先级从高到低：
+结构分层已经落地，依赖方向为 `main.js → ui → cloud → archive/player/game → store → platform`，下层不允许 require 上层。后续建议：
 
-1. 将 `core/config.js` 拆成 `core/paths.js` 和 `core/configStore.js`。
-2. 将 `tools/file.js`、`tools/http.js`、`tools/type.js` 迁到 `platform/`。
-3. 将 `core/save.js` 改名为 `core/saveArchive.js`。
-4. 将 `core/setting.js` 改名为 `core/settingsArchive.js`。
-5. 将 `core/player.js` 改名为 `core/playerProfiles.js`。
-6. 给上传/下载加载界面增加传输进度，例如只统计本次需要传输的文件并显示 `1/3`。
+1. 给上传/下载加载界面增加更细的阶段提示（当前已支持 `1/3` 文件进度）。
+2. 为 `store/paths.js` 增加设备名称等可配置项。
+3. 增加更细粒度的 GitHub/Gitee API 错误解释。
+4. 如继续扩展 UI，可为对话框引入 `create()` 工厂，彻底去掉模块级单例和 `init()`。
 
-不要一次性大改全部 require。建议保留小步提交，每步都进游戏测试上传和下载。
+改动涉及云同步、存档替换、token 过滤时，每一步都应进游戏验证上传和下载。不要一次性大改全部 require。

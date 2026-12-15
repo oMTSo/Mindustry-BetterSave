@@ -1,8 +1,9 @@
 // 本地同步快照：收集上传文件，过滤敏感配置，并用远端文件替换本地副本。
-const config = require('bettersave/core/config');
-const save = require('bettersave/core/save');
-const fs = require('bettersave/tools/file');
-const localSyncState = require('bettersave/cloud/localSyncState');
+const paths = require('bettersave/store/paths');
+const store = require('bettersave/store/jsonStore');
+const save = require('bettersave/archive/saveArchive');
+const fs = require('bettersave/platform/file');
+const localSyncState = require('bettersave/store/localSyncState');
 
 const cloudConfigFile = 'cloudsave.json';
 const syncConfigName = 'sync';
@@ -22,7 +23,7 @@ function checkSafeRemotePath(path) {
 }
 
 function readPreservedCloudConfig() {
-    let path = config.configDir + '/' + cloudConfigFile;
+    let path = paths.configDir + '/' + cloudConfigFile;
     if (!fs.pathExist(path)) return null;
     return fs.readFile(path);
 }
@@ -90,7 +91,7 @@ function hasFileManifest(meta) {
 }
 
 function readLocalMeta() {
-    if (!config.isInited()) config.init();
+    if (!paths.isInited()) paths.init();
     return Object.assign({
         version: 2,
         updatedAt: '',
@@ -100,14 +101,14 @@ function readLocalMeta() {
         deviceName: 'Mindustry',
         fileCount: 0,
         files: {}
-    }, config.readConfig(syncConfigName));
+    }, store.readConfig(syncConfigName));
 }
 
 function writeLocalMeta(meta) {
-    if (!config.isInited()) config.init();
+    if (!paths.isInited()) paths.init();
     meta.localSyncedAt = new Date().toISOString();
     meta.localDirtyAt = '';
-    config.writeConfig(syncConfigName, meta);
+    store.writeConfig(syncConfigName, meta);
 }
 
 function makeUploadMeta(files) {
@@ -126,7 +127,7 @@ function makeUploadMeta(files) {
 
 function restorePreservedCloudConfig(data) {
     if (data == null) return;
-    fs.writeFile(config.configDir + '/' + cloudConfigFile, data);
+    fs.writeFile(paths.configDir + '/' + cloudConfigFile, data);
 }
 
 function sanitizePlayerData(path) {
@@ -175,11 +176,11 @@ function writeDownloadedFile(remotePath, data) {
     if (remotePath == 'config/' + cloudConfigFile) return;
 
     if (remotePath.startsWith('config/')) {
-        fs.writeFile(config.configDir + '/' + remotePath.substring(7), data);
+        fs.writeFile(paths.configDir + '/' + remotePath.substring(7), data);
     } else if (remotePath.startsWith('saves/')) {
-        fs.writeFile(config.saveDir + '/' + remotePath.substring(6), data);
+        fs.writeFile(paths.saveDir + '/' + remotePath.substring(6), data);
     } else if (remotePath.startsWith('players/')) {
-        fs.writeFile(config.playerDir + '/' + remotePath.substring(8), data);
+        fs.writeFile(paths.playerDir + '/' + remotePath.substring(8), data);
     }
 }
 
@@ -214,39 +215,39 @@ function removeLocalFilesNotInManifest(dir, prefix, manifest) {
 }
 
 exports.collectUploadFiles = (cancelToken) => {
-    if (!config.isInited()) config.init();
+    if (!paths.isInited()) paths.init();
     save.init();
 
     let files = [];
-    files = files.concat(readLocalFilesInDir(config.configDir, 'config', { includeData: true, sanitizePlayers: true }, cancelToken));
-    files = files.concat(readLocalFilesInDir(config.saveDir, 'saves', { includeData: true, sanitizePlayers: true }, cancelToken));
-    files = files.concat(readLocalFilesInDir(config.playerDir, 'players', { includeData: true, sanitizePlayers: true }, cancelToken));
+    files = files.concat(readLocalFilesInDir(paths.configDir, 'config', { includeData: true, sanitizePlayers: true }, cancelToken));
+    files = files.concat(readLocalFilesInDir(paths.saveDir, 'saves', { includeData: true, sanitizePlayers: true }, cancelToken));
+    files = files.concat(readLocalFilesInDir(paths.playerDir, 'players', { includeData: true, sanitizePlayers: true }, cancelToken));
     return files;
 };
 
 exports.collectLocalFileManifest = (cancelToken) => {
-    if (!config.isInited()) config.init();
+    if (!paths.isInited()) paths.init();
 
     let files = [];
-    files = files.concat(readLocalFilesInDir(config.configDir, 'config', { includeData: false, sanitizePlayers: false }, cancelToken));
-    files = files.concat(readLocalFilesInDir(config.saveDir, 'saves', { includeData: false, sanitizePlayers: false }, cancelToken));
-    files = files.concat(readLocalFilesInDir(config.playerDir, 'players', { includeData: false, sanitizePlayers: false }, cancelToken));
+    files = files.concat(readLocalFilesInDir(paths.configDir, 'config', { includeData: false, sanitizePlayers: false }, cancelToken));
+    files = files.concat(readLocalFilesInDir(paths.saveDir, 'saves', { includeData: false, sanitizePlayers: false }, cancelToken));
+    files = files.concat(readLocalFilesInDir(paths.playerDir, 'players', { includeData: false, sanitizePlayers: false }, cancelToken));
     return makeManifest(files);
 };
 
 exports.replaceLocalFiles = (remoteFiles, remoteMeta) => {
-    if (!config.isInited()) config.init();
+    if (!paths.isInited()) paths.init();
 
     let preservedCloudConfig = readPreservedCloudConfig();
 
     if (hasFileManifest(remoteMeta)) {
-        removeLocalFilesNotInManifest(config.configDir, 'config', remoteMeta.files);
-        removeLocalFilesNotInManifest(config.saveDir, 'saves', remoteMeta.files);
-        removeLocalFilesNotInManifest(config.playerDir, 'players', remoteMeta.files);
+        removeLocalFilesNotInManifest(paths.configDir, 'config', remoteMeta.files);
+        removeLocalFilesNotInManifest(paths.saveDir, 'saves', remoteMeta.files);
+        removeLocalFilesNotInManifest(paths.playerDir, 'players', remoteMeta.files);
     } else {
-        fs.removeFilesInDir(config.configDir);
-        fs.removeFilesInDir(config.saveDir);
-        fs.removeFilesInDir(config.playerDir);
+        fs.removeFilesInDir(paths.configDir);
+        fs.removeFilesInDir(paths.saveDir);
+        fs.removeFilesInDir(paths.playerDir);
     }
 
     for (let f of remoteFiles) {
@@ -286,10 +287,10 @@ exports.hasFileManifest = hasFileManifest;
 exports.makeManifest = makeManifest;
 
 exports.latestLocalModifiedTime = () => {
-    if (!config.isInited()) config.init();
+    if (!paths.isInited()) paths.init();
     return Math.max(
-        latestModifiedInDir(config.configDir, 'config'),
-        latestModifiedInDir(config.saveDir, 'saves'),
-        latestModifiedInDir(config.playerDir, 'players')
+        latestModifiedInDir(paths.configDir, 'config'),
+        latestModifiedInDir(paths.saveDir, 'saves'),
+        latestModifiedInDir(paths.playerDir, 'players')
     );
 };

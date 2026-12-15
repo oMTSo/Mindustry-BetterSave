@@ -1,7 +1,8 @@
 // 地图编辑桥接：把存档中的地图临时交给 Mindustry 编辑器并回收结果。
-const fs = require('bettersave/tools/file');
-const config = require('bettersave/core/config');
-const control = require('bettersave/core/control');
+const fs = require('bettersave/platform/file');
+const paths = require('bettersave/store/paths');
+const store = require('bettersave/store/jsonStore');
+const control = require('bettersave/game/control');
 
 var editing = false;
 var checkingEdit = false;
@@ -25,8 +26,8 @@ function emitEvent(listener, arg) {
 }
 
 exports.init = () => {
-    if (!config.isInited()) config.init();
-    fileNeedToRemove = Object.assign({ fileNeedToRemove: [] }, config.readConfig('editor')).fileNeedToRemove;
+    if (!paths.isInited()) paths.init();
+    fileNeedToRemove = Object.assign({ fileNeedToRemove: [] }, store.readConfig('editor')).fileNeedToRemove;
 
     Events.on(StateChangeEvent, (e) => {
         if (!checkingEdit) return;
@@ -49,7 +50,7 @@ exports.init = () => {
 
     Vars.ui.editor.hidden(() => {
         if (!editing) return;
-        let path = config.gameMapDir + '/' + currentName + '.msav';
+        let path = paths.gameMapDir + '/' + currentName + '.msav';
         if (fs.pathExist(path)) {
             let data = fs.readFile(path);
             let rm = Vars.maps.all().find((om) => { return om.name() == currentName });
@@ -57,7 +58,7 @@ exports.init = () => {
             fs.writeFile(path, data);
             if (!fileNeedToRemove.includes(path)) {
                 fileNeedToRemove.push(path);
-                config.writeConfig('editor', { fileNeedToRemove: fileNeedToRemove });
+                store.writeConfig('editor', { fileNeedToRemove: fileNeedToRemove });
             }
             emitEvent(saveMapEventListener, data);
         }
@@ -71,7 +72,7 @@ exports.edit = (name, data) => {
     Vars.ui.loadAnd(() => {
         control.closeCurrentMap();
         exports.removeFiles();
-        let path = config.tmpDir + '/' + name;
+        let path = paths.tmpDir + '/' + name;
         fs.writeFile(path, data);
         let f = new Fi(path);
         let m = Packages.mindustry.io.MapIO.createMap(f, true);
@@ -84,7 +85,7 @@ exports.edit = (name, data) => {
         currentName = name;
         if (!fileNeedToRemove.includes(path)) {
             fileNeedToRemove.push(path);
-            config.writeConfig('editor', { fileNeedToRemove: fileNeedToRemove });
+            store.writeConfig('editor', { fileNeedToRemove: fileNeedToRemove });
         }
         Time.run(10, () => {
             Vars.ui.editor.beginEditMap(f);
@@ -111,9 +112,9 @@ exports.on = (name, f) => {
 };
 
 exports.removeFiles = () => {
-    if (!config.isInited()) config.init();
-    fileNeedToRemove = Object.assign({ fileNeedToRemove: [] }, config.readConfig('editor')).fileNeedToRemove;
+    if (!paths.isInited()) paths.init();
+    fileNeedToRemove = Object.assign({ fileNeedToRemove: [] }, store.readConfig('editor')).fileNeedToRemove;
     for (let i of fileNeedToRemove) fs.removeFile(i);
     fileNeedToRemove = [];
-    config.writeConfig('editor', { fileNeedToRemove: fileNeedToRemove });
+    store.writeConfig('editor', { fileNeedToRemove: fileNeedToRemove });
 };

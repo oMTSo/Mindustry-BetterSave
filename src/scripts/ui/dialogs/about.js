@@ -1,6 +1,6 @@
 // 关于对话框：展示模组版本、描述和图标信息。
-const version = require('bettersave/tools/version');
-const myIcons = require('bettersave/ui/tools/icons');
+const version = require('bettersave/platform/version');
+const myIcons = require('bettersave/ui/components/icons');
 
 let aboutDialog = null;
 
@@ -45,4 +45,3 @@ exports.init = () => {
     exports.dialog = aboutDialog;
 };
 
-exports.dialog = aboutDialog;

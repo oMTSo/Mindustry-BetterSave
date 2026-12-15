@@ -1,12 +1,12 @@
 // 存档地图编辑对话框：把当前存档或备份中的地图交给游戏编辑器修改。
-const editor = require('bettersave/core/editor');
-const save = require('bettersave/core/save');
-const config = require('bettersave/core/config');
-const fs = require('bettersave/tools/file');
-const maps = require('bettersave/core/map');
-const ui = require("bettersave/ui/ui");
-const setting = require('bettersave/core/setting');
-const localSyncState = require('bettersave/cloud/localSyncState');
+const editor = require('bettersave/game/editor');
+const save = require('bettersave/archive/saveArchive');
+const paths = require('bettersave/store/paths');
+const fs = require('bettersave/platform/file');
+const maps = require('bettersave/archive/map');
+const ui = require('bettersave/ui/components/table');
+const setting = require('bettersave/archive/settingsArchive');
+const localSyncState = require('bettersave/store/localSyncState');
 
 var saveEditDialog = null;
 
@@ -92,12 +92,19 @@ function rebuild() {
                 currentEditingFile.index = mapLst.indexOf(m);
                 editor.edit(m.file, target.files[currentEditingFile.index].data);
             } else {
-                currentEditingFile.path = config.gameSaveDir + '/' + m.file;
+                currentEditingFile.path = paths.gameSaveDir + '/' + m.file;
                 editor.edit(m.file, fs.readFile(currentEditingFile.path));
             }
         });
         mapPane.row();
     }
+}
+
+function resetCategories() {
+    category = [
+        { planet: null, custom: false },
+        { planet: null, custom: true }
+    ];
 }
 
 function makePlanetCategory(name) {
@@ -138,7 +145,7 @@ exports.init = (parents) => {
         modified = true;
     });
 
-    config.init();
+    paths.init();
     maps.init();
     save.init();
 
@@ -211,16 +218,18 @@ exports.show = () => {
             }
             currentEditingFile.isSmsf = true;
             modified = false;
+            resetCategories();
             currentCategory = category[0];
             bCategory.setText(Core.bundle.format('saveEdit.category', '[accent]' + Core.bundle.get('saveEdit.category.all')));
             maps.planets().forEach(p => { makePlanetCategory(p); });
             saveEditDialog.show();
         });
     } else {
-        for (let fn of fs.readDir(config.gameSaveDir)) if (fn.endsWith('.msav')) allMapLst.push(maps.resolveName(fn));
+        for (let fn of fs.readDir(paths.gameSaveDir)) if (fn.endsWith('.msav')) allMapLst.push(maps.resolveName(fn));
         setting.unload();
         currentEditingFile.isSmsf = false;
         modified = false;
+        resetCategories();
         currentCategory = category[0];
         bCategory.setText(Core.bundle.format('saveEdit.category', '[accent]' + Core.bundle.get('saveEdit.category.all')));
         maps.planets().forEach(p => { makePlanetCategory(p); });
@@ -240,4 +249,3 @@ exports.setTargetPath = (path) => {
     targetPath = path;
 };
 
-exports.dialog = saveEditDialog;

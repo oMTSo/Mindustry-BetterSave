@@ -1,5 +1,5 @@
 // 游戏设置归档：打包和恢复与战役进度相关的 Core.settings 项。
-const types = require('bettersave/tools/type');
+const types = require('bettersave/platform/types');
 
 var setting = null;
 

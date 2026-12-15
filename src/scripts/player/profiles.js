@@ -1,11 +1,28 @@
 // 玩家档案管理：保存当前玩家状态，并在多个本地玩家档案之间切换。
-const config = require('bettersave/core/config');
-const fs = require('bettersave/tools/file');
-const save = require('bettersave/core/save');
-const setting = require('bettersave/core/setting');
-const control = require('bettersave/core/control');
-const ui = require('bettersave/ui/ui');
-const localSyncState = require('bettersave/cloud/localSyncState');
+const paths = require('bettersave/store/paths');
+const store = require('bettersave/store/jsonStore');
+const fs = require('bettersave/platform/file');
+const save = require('bettersave/archive/saveArchive');
+const setting = require('bettersave/archive/settingsArchive');
+const control = require('bettersave/game/control');
+const localSyncState = require('bettersave/store/localSyncState');
+
+var changeListeners = [];
+
+// 玩家状态变化通知：UI 层通过 onChange 订阅，避免核心模块反向依赖 UI。
+exports.onChange = (f) => {
+    changeListeners.push(f);
+};
+
+function emitChange(name) {
+    for (let f of changeListeners) {
+        try {
+            f(name);
+        } catch (e) {
+            print(e);
+        }
+    }
+}
 
 var currentPlayer = {
     name: '默认玩家',
@@ -27,11 +44,11 @@ function checkExist(obj) {
 }
 
 exports.init = () => {
-    if (!config.isInited()) config.init();
+    if (!paths.isInited()) paths.init();
     save.init();
 
-    conf = Object.assign(conf, config.readConfig('player'));
-    for (let i in conf.player) conf.player[i].save.path = (conf.player[i].save.name == null ? null : config.playerDir + '/' + conf.player[i].save.name);
+    conf = Object.assign(conf, store.readConfig('player'));
+    for (let i in conf.player) conf.player[i].save.path = (conf.player[i].save.name == null ? null : paths.playerDir + '/' + conf.player[i].save.name);
 
     if (typeof conf.player[conf.currentName] != 'undefined') {
         currentPlayer = makeObj(conf.player[conf.currentName]);
@@ -41,13 +58,13 @@ exports.init = () => {
         currentPlayer = makeObj(currentPlayer);
     }
 
-    ui.setupMultiplayer(currentPlayer.name);
+    emitChange(currentPlayer.name);
 };
 
 function writeConfig() {
     var obj = JSON.parse(JSON.stringify(conf));
     for (let i in obj.player) delete obj.player[i].save.path;
-    config.writeConfig('player', obj);
+    store.writeConfig('player', obj);
 }
 
 function markLocalChanged() {
@@ -70,7 +87,7 @@ function makeObj(obj) {
         conf.player[n].name = n;
         writeConfig();
         markLocalChanged();
-        ui.setupMultiplayer(currentPlayer.name);
+        emitChange(currentPlayer.name);
     };
     ret.switchTo = () => {
         if (ret.isCurrent()) return;
@@ -78,21 +95,21 @@ function makeObj(obj) {
 
         let current = save.make(ret.name);
 
-        let lst = fs.readDir(config.saveDir);
+        let lst = fs.readDir(paths.saveDir);
         for (let fn of lst) {
             current.files.push({
                 name: '../bettersave/saves/' + fn,
-                data: fs.readFile(config.saveDir + '/' + fn)
+                data: fs.readFile(paths.saveDir + '/' + fn)
             });
         }
 
-        let currentPath = config.playerDir + '/' + current.save.name;
+        let currentPath = paths.playerDir + '/' + current.save.name;
         current.write(currentPath);
 
-        fs.removeFilesInDir(config.saveDir);
+        fs.removeFilesInDir(paths.saveDir);
         markLocalChanged();
 
-        currentPlayer.save.path = config.playerDir + '/' + current.save.name;
+        currentPlayer.save.path = paths.playerDir + '/' + current.save.name;
         currentPlayer.save.name = current.save.name;
         if (typeof conf.player[currentPlayer.name] != 'undefined') {
             conf.player[currentPlayer.name].save.name = current.save.name;
@@ -127,7 +144,7 @@ function makeObj(obj) {
         markLocalChanged();
 
         currentPlayer = ret;
-        ui.setupMultiplayer(currentPlayer.name);
+        emitChange(currentPlayer.name);
     };
     ret.remove = () => {
         if (ret.isCurrent()) return;

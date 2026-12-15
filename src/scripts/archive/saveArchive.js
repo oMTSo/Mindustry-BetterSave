@@ -1,14 +1,14 @@
 // 存档归档：创建、读取、应用和删除 BetterSave 的 SMSF 备份文件。
-const config = require('bettersave/core/config');
-const fs = require('bettersave/tools/file');
-const smsf = require('bettersave/core/smsf');
-const setting = require('bettersave/core/setting');
-const control = require('bettersave/core/control');
-const localSyncState = require('bettersave/cloud/localSyncState');
+const paths = require('bettersave/store/paths');
+const fs = require('bettersave/platform/file');
+const smsf = require('bettersave/archive/smsf');
+const setting = require('bettersave/archive/settingsArchive');
+const control = require('bettersave/game/control');
+const localSyncState = require('bettersave/store/localSyncState');
 
 
 exports.init = () => {
-    if (!config.isInited()) config.init();
+    if (!paths.isInited()) paths.init();
 };
 
 function isBetterSavePath(path, dir) {
@@ -48,7 +48,7 @@ function makeObj(obj) {
                 setting.unpack(f.data);
                 continue;
             }
-            fs.writeFile(config.gameSaveDir + '/' + f.name, f.data);
+            fs.writeFile(paths.gameSaveDir + '/' + f.name, f.data);
         }
         control.reloadSave();
     };
@@ -62,12 +62,12 @@ function makeObj(obj) {
         if (typeof path == 'undefined') path = ret.save.path;
         if (path == null) print('Waring: empty path in save write.');
         fs.writeFile(path, ret.makeData());
-        if (isBetterSavePath(path, config.saveDir) || isBetterSavePath(path, config.playerDir)) {
+        if (isBetterSavePath(path, paths.saveDir) || isBetterSavePath(path, paths.playerDir)) {
             localSyncState.markLocalChanged();
         }
     };
     ret.writeToSavePath = () => {
-        let path = config.saveDir + '/' + getSaveFileName(ret);
+        let path = paths.saveDir + '/' + getSaveFileName(ret);
         ret.write(path);
         ret.save.path = path;
         ret.save.name = getSaveFileName(ret);
@@ -97,11 +97,12 @@ exports.readFile = (path) => {
 };
 
 exports.readAll = () => {
+    if (!paths.isInited()) paths.init();
     let ret = [];
-    let lst = fs.readDir(config.saveDir);
+    let lst = fs.readDir(paths.saveDir);
     for (let fn of lst) {
         try {
-            ret.push(exports.readFile(config.saveDir + '/' + fn));
+            ret.push(exports.readFile(paths.saveDir + '/' + fn));
         } catch (e) {
             print(e);
         }
@@ -110,8 +111,8 @@ exports.readAll = () => {
 };
 
 exports.reset = () => {
-    fs.removeFilesInDir(config.gameSaveDir);
-    fs.removeFilesInDir(config.bluepointDir);
+    fs.removeFilesInDir(paths.gameSaveDir);
+    fs.removeFilesInDir(paths.bluepointDir);
 };
 
 exports.make = (name) => {
@@ -122,18 +123,18 @@ exports.make = (name) => {
         time: [d.getFullYear(), d.getMonth() + 1, d.getDate(), d.getHours(), d.getMinutes(), d.getSeconds()],
         files: []
     };
-    let lst = fs.readDir(config.gameSaveDir);
+    let lst = fs.readDir(paths.gameSaveDir);
     for (let fn of lst) {
         o.files.push({
             name: fn,
-            data: fs.readFile(config.gameSaveDir + '/' + fn)
+            data: fs.readFile(paths.gameSaveDir + '/' + fn)
         });
     }
-    lst = fs.readDir(config.bluepointDir);
+    lst = fs.readDir(paths.bluepointDir);
     for (let fn of lst) {
         o.files.push({
             name: '../schematics/' + fn,
-            data: fs.readFile(config.bluepointDir + '/' + fn)
+            data: fs.readFile(paths.bluepointDir + '/' + fn)
         });
     }
     o.files.push({

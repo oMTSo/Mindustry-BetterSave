@@ -1,14 +1,24 @@
 // UI 总入口：向 Mindustry 设置菜单注册 BetterSave 的各个对话框入口。
-const mainDialog = require('bettersave/ui/mainDialog');
-const playerDialog = require('bettersave/ui/playerDialog');
-const cloudSettingDialog = require('bettersave/ui/cloudSettingDialog');
-const aboutDialog = require('bettersave/ui/aboutDialog');
+const mainDialog = require('bettersave/ui/dialogs/main');
+const playerDialog = require('bettersave/ui/dialogs/player');
+const cloudSettingDialog = require('bettersave/ui/dialogs/cloud');
+const aboutDialog = require('bettersave/ui/dialogs/about');
+const inputDialog = require('bettersave/ui/components/input');
+const profiles = require('bettersave/player/profiles');
 
 exports.register = () => {
+    profiles.onChange(setupPlayerFade);
+
+    inputDialog.init();
+    cloudSettingDialog.init();
     mainDialog.init();
     playerDialog.init();
     aboutDialog.init();
-    cloudSettingDialog.init();
+
+    // 云设置对话框关闭后刷新存档管理界面的云同步按钮。
+    cloudSettingDialog.dialog.hidden(() => {
+        mainDialog.refresh();
+    });
 
     Vars.ui.settings.addCategory('@main.title', Icon.download, (t) => {
         t.table(Tex.button, tt => {
@@ -40,32 +50,18 @@ exports.register = () => {
     });
 };
 
-exports.button = (parent, f, style, listener) => {
-    let b = new Packages.arc.scene.ui.Button(style);
-    b.clearChildren();
-    b.clicked(listener);
-    f(b);
-    return parent.add(b);
-};
-
-exports.table = (parent, f) => {
-    let t = new Packages.arc.scene.ui.layout.Table();
-    t.clearChildren();
-    f(t);
-    return parent.add(t);
-};
-
-var multiplayerUiRegistered = false;
 var currentPlayer = Core.bundle.get("multiplayer.defaultPlayer");
+var playerFadeRegistered = false;
 
-exports.setupMultiplayer = (player) => {
-    if (!multiplayerUiRegistered) {
+// 玩家状态变化时更新星球界面提示；由 register() 订阅。
+function setupPlayerFade(name) {
+    currentPlayer = name;
+    if (!playerFadeRegistered) {
         Vars.ui.planet.shown(() => {
             Time.run(10, () => {
                 Vars.ui.showInfoFade(Core.bundle.get("multiplayer.currentPlayer") + ': ' + currentPlayer);
             });
         });
-        multiplayerUiRegistered = true;
+        playerFadeRegistered = true;
     }
-    currentPlayer = player;
-};
+}

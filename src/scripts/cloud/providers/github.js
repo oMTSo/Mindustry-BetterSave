@@ -1,6 +1,6 @@
 // GitHub Git API：使用 blob、tree、commit 和 GraphQL updateRef 实现整树覆盖。
-const http = require('bettersave/tools/http');
-const types = require('bettersave/tools/type');
+const http = require('bettersave/platform/http');
+const types = require('bettersave/platform/types');
 
 const emptyTreeSha = '4b825dc642cb6eb9a060e54bf8d69288fbee4904';
 

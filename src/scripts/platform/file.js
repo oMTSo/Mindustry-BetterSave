@@ -7,6 +7,7 @@ exports.readDir = (path) => {
     let dir = new java.io.File(path);
     let lst = dir.listFiles();
     let out = [];
+    if (lst == null) return out;
     lst.forEach(c => out.push(c.getName()));
     return out;
 };
@@ -19,6 +20,9 @@ exports.writeFile = (path, data) => {
         v = v.array();
     }
     let f = new Fi(path);
+    // 父目录不存在时自动创建，避免目录缺失导致写入报错。
+    let parent = f.parent();
+    if (parent != null && !parent.exists()) parent.mkdirs();
     if (f.exists()) f['delete']();
     let w = new java.io.FileOutputStream(path);
     w.write(v);

@@ -4,7 +4,6 @@ var inputDialog = null;
 var currentValue = '';
 var currentCb = ()=>{};
 
-exports.dialog = inputDialog;
 
 exports.init = ()=>{
     inputDialog = new Packages.mindustry.ui.dialogs.BaseDialog('@input.title');

@@ -1,5 +1,6 @@
 // 云同步配置：读取、保存并判断 Git 仓库同步配置是否可用。
-const config = require('bettersave/core/config');
+const paths = require('bettersave/store/paths');
+const store = require('bettersave/store/jsonStore');
 
 function defaultConfig() {
     return {
@@ -16,15 +17,15 @@ function defaultConfig() {
 var conf = defaultConfig();
 
 function readConfig() {
-    conf = Object.assign(defaultConfig(), config.readConfig('cloudsave'));
+    conf = Object.assign(defaultConfig(), store.readConfig('cloudsave'));
 }
 
 function writeConfig() {
-    config.writeConfig('cloudsave', conf);
+    store.writeConfig('cloudsave', conf);
 }
 
 exports.init = () => {
-    if (!config.isInited()) config.init();
+    if (!paths.isInited()) paths.init();
     readConfig();
 };
 

@@ -29,9 +29,12 @@ src/
     bundle_zh_CN.properties
   scripts/
     main.js
+    platform/
+    store/
+    archive/
+    player/
+    game/
     cloud/
-    core/
-    tools/
     ui/
 ```
 
@@ -39,7 +42,7 @@ src/
 
 ## 运行时数据目录
 
-路径集中在 `src/scripts/core/config.js` 中定义。
+路径集中在 `src/scripts/store/paths.js` 中定义。
 
 ```text
 Vars.saveDirectory                         Mindustry 原始存档目录
@@ -95,7 +98,7 @@ betterSave/config/player.json      多玩家档案状态
 - 处理战役退出后的上传提示。
 - 为启动/退出触发的上传下载提供加载界面、取消和进度显示。
 
-### `cloud/index.js`
+### `cloud/sync.js`
 
 云同步对外入口和编排层。
 
@@ -121,7 +124,7 @@ cloud.isCancelled(e);
 - 生成和传递取消令牌。
 - 生成和转发上传/下载进度。
 
-### `cloud/cloudConfig.js`
+### `cloud/config.js`
 
 云同步配置读写。
 
@@ -139,9 +142,9 @@ cloud.isCancelled(e);
 }
 ```
 
-`provider` 目前支持 `github` 和 `gitee`，由 `cloud/index.js` 分发到对应 Git API provider。
+`provider` 目前支持 `github` 和 `gitee`，由 `cloud/sync.js` 分发到对应 Git API provider。
 
-### `cloud/localSnapshot.js`
+### `cloud/snapshot.js`
 
 本地同步快照层。
 
@@ -161,7 +164,7 @@ cloud.isCancelled(e);
 - 上传 hash 基于“即将上传的数据”，玩家档案会先清洗 token。
 - 下载判断 hash 基于“本地实际文件”，用于避免强制下载时误保留已经被本地修改的文件。
 
-### `cloud/githubGitApi.js`
+### `cloud/providers/github.js`
 
 GitHub Git Data API 封装层。
 
@@ -192,7 +195,7 @@ GET  /repos/{owner}/{repo}/git/blobs/{sha}
 
 不要引入 `DELETE` 或 `PATCH` 作为核心同步依赖。Mindustry/Arc/Rhino 环境对这些请求方法兼容性较差。
 
-### `cloud/giteeGitApi.js`
+### `cloud/providers/gitee.js`
 
 Gitee API 封装层。
 
@@ -219,17 +222,32 @@ POST /v5/repos/{owner}/{repo}/commits
 
 Gitee 没有使用 GitHub 的 `createBlob/createTree/updateRef` 流程，因此上传进度表示“准备提交的新增或变化数据文件数”。真正提交 commit 是一个整体 POST 请求，无法继续提供逐文件网络进度。
 
-### `core/config.js`
+### `store/paths.js`
 
-路径和 JSON 配置存储。
+路径定义与目录创建。
 
 职责：
 
 - 定义 BetterSave 和 Mindustry 相关目录。
-- 初始化目录。
+- 初始化目录（`init()` / `isInited()`）。
+
+### `store/jsonStore.js`
+
+JSON 配置存储。
+
+职责：
+
 - 读写 `betterSave/config/*.json`。
 
-### `core/save.js`
+### `store/localSyncState.js`
+
+本地同步脏标记。
+
+职责：
+
+- `markLocalChanged()`：记录本地同步内容发生增删改的时间点，供删除类变更的冲突检测使用。因为处于最底层，`archive/`、`player/`、`cloud/` 都可以依赖它。
+
+### `archive/saveArchive.js`
 
 `.smsf` 存档归档层。
 
@@ -245,7 +263,7 @@ Gitee 没有使用 GitHub 的 `createBlob/createTree/updateRef` 流程，因此�
 - `schematics/` 中的蓝图文件，归档路径为 `../schematics/...`。
 - `$setting` 特殊块，用于保存战役相关设置。
 
-### `core/smsf.js`
+### `archive/smsf.js`
 
 SMSF 二进制格式读写。
 
@@ -265,7 +283,7 @@ files:
 
 `readMeta()` 只读取元数据，不读取所有文件内容；`read()` 读取完整归档。
 
-### `core/setting.js`
+### `archive/settingsArchive.js`
 
 战役相关 `Core.settings` 打包和恢复。
 
@@ -275,7 +293,7 @@ files:
 - 将 boolean、int、long、float、string、binary 类型序列化。
 - 恢复备份时先清理相关 key，再写入归档内 setting。
 
-### `core/player.js`
+### `player/profiles.js`
 
 多玩家档案管理。
 
@@ -290,7 +308,7 @@ files:
   - 应用目标玩家档案或重置为空状态。
   - 更新 `player.json` 和 UI 中的当前玩家显示。
 
-### `core/control.js`
+### `game/control.js`
 
 Mindustry 运行状态控制工具。
 
@@ -303,7 +321,7 @@ Mindustry 运行状态控制工具。
 - 监听战役退出。
 - 重载存档、蓝图、科技树、星球区块信息和研究 UI。
 
-### `core/editor.js`
+### `game/editor.js`
 
 地图编辑器桥接。
 
@@ -317,7 +335,7 @@ Mindustry 运行状态控制工具。
 
 `config/editor.json` 是临时清理状态，不应参与云同步，也不应作为本地同步更新判断依据。
 
-### `core/map.js`
+### `archive/map.js`
 
 地图文件名解析。
 
@@ -327,7 +345,7 @@ Mindustry 运行状态控制工具。
 - 支持战役区块、自定义地图和 backup 文件名。
 - 使用 `setting.read()` 读取自定义地图显示名。
 
-### `tools/file.js`
+### `platform/file.js`
 
 文件读写工具。
 
@@ -340,7 +358,7 @@ Mindustry 运行状态控制工具。
 - 删除目录下文件。
 - 判断路径是否存在和是否目录。
 
-### `tools/http.js`
+### `platform/http.js`
 
 HTTP GET/POST 工具。
 
@@ -353,15 +371,15 @@ HTTP GET/POST 工具。
 
 不要随意改回 `contentStream`。之前 GitHub POST 曾出现 `status 0`。
 
-### `tools/type.js`
+### `platform/types.js`
 
 UTF-8 字符串与 Java byte[] 转换工具。
 
-### `tools/version.js`
+### `platform/version.js`
 
 读取模组版本信息。
 
-### `ui/ui.js`
+### `ui/register.js`
 
 UI 注册入口。
 
@@ -376,7 +394,7 @@ UI 注册入口。
 - 提供通用 `button()` 和 `table()` 辅助函数。
 - 在星球 UI 打开时显示当前玩家提示。
 
-### `ui/mainDialog.js`
+### `ui/dialogs/main.js`
 
 存档管理对话框。
 
@@ -389,7 +407,7 @@ UI 注册入口。
 - 删除备份。
 - 云存档启用时显示上传和下载按钮。
 
-### `ui/cloudSettingDialog.js`
+### `ui/dialogs/cloud.js`
 
 云存档设置对话框。
 
@@ -403,7 +421,7 @@ UI 注册入口。
 - 测试、上传、下载使用原生 `loadfrag` 取消按钮。
 - 上传和下载加载界面显示传输进度，例如 `正在上传到云存档 1/3`。
 
-### `ui/playerDialog.js`
+### `ui/dialogs/player.js`
 
 多玩家档案管理对话框。
 
@@ -414,7 +432,7 @@ UI 注册入口。
 - 切换玩家。
 - 删除非当前玩家。
 
-### `ui/aboutDialog.js`
+### `ui/dialogs/about.js`
 
 关于对话框。
 
@@ -422,15 +440,29 @@ UI 注册入口。
 
 - 显示图标、名称、版本和描述。
 
-### `ui/tools/*`
+### `ui/cloudActions.js`
+
+云同步 UI 动作层。
+
+职责：
+
+- 统一 `loadfrag` 加载、取消和进度显示。
+- 提供 `upload` / `download` / `clearCloud` / `test` 动作。
+- 提供 `uploadButton` / `downloadButton`，供存档管理界面和云设置界面复用。
+- 提供 `checkConfigured`，校验已保存的云配置是否可用于上传/下载。
+
+云端上传/下载按钮不再住在云设置对话框里，而是由这个中立模块提供，消除了“存档管理对话框借用云设置对话框按钮”的反向耦合。
+
+### `ui/components/*`
 
 通用 UI 组件：
 
 ```text
+listView.js   带图标和操作按钮的列表对话框
 input.js      文本输入对话框
 icons.js      自定义图标加载
-listView.js   带图标和操作按钮的列表对话框
-saveEdit.js   存档地图编辑对话框
+table.js      Arc 底层按钮/表格构建辅助
+metrics.js    响应式尺寸计算
 ```
 
 ## 云同步语义
@@ -615,7 +647,7 @@ saveEdit.js   存档地图编辑对话框
 测试取消：
 
 - 只取消当前 UI 等待，不中断已发出的 HTTP 请求。
-- `cloudSettingDialog.js` 使用 `testLoadingId` 和 `cancelled` 忽略过期回调。
+- `ui/cloudActions.js` 使用 `testLoadingId` 和 `cancelled` 忽略过期回调。
 
 上传/下载取消：
 
@@ -639,18 +671,18 @@ saveEdit.js   存档地图编辑对话框
 
 上传和下载通过 `options.onProgress` 回调报告进度。
 
-`cloud/index.js` 负责：
+`cloud/sync.js` 负责：
 
 - 计算总数。
 - 将后台线程进度通过 `Core.app.post` 投递到主线程。
 - 忽略取消后的过期进度。
 
-`cloud/githubGitApi.js` 负责：
+`cloud/providers/github.js` 负责：
 
 - 上传时在实际 `createBlob` 成功后递增。
 - 下载时在实际 blob 下载完成后递增。
 
-`cloud/giteeGitApi.js` 负责：
+`cloud/providers/gitee.js` 负责：
 
 - 上传时在准备本次 commit actions 后按新增或变化数据文件递增。
 - 下载时在实际 blob 下载完成后递增。
@@ -780,15 +812,11 @@ git diff --check
 
 ## 后续演进建议
 
-优先级从高到低：
+分层已经落地，依赖方向为 `main.js → ui → cloud → archive/player/game → store → platform`，下层不允许 require 上层。后续建议：
 
-1. 将 `core/config.js` 拆成 `core/paths.js` 和 `core/configStore.js`。
-2. 将 `tools/file.js`、`tools/http.js`、`tools/type.js` 迁到 `platform/`。
-3. 将 `core/save.js` 改名为 `core/saveArchive.js`。
-4. 将 `core/setting.js` 改名为 `core/settingsArchive.js`。
-5. 将 `core/player.js` 改名为 `core/playerProfiles.js`。
-6. 给同步状态增加更清晰的设备名称设置。
-7. 增加更细粒度的错误提示和 GitHub/Gitee API 错误解释。
-8. 如果未来支持其他 Git 服务，先抽象 Git 后端接口，再适配服务差异。
+1. 给同步状态增加更清晰的设备名称设置。
+2. 增加更细粒度的错误提示和 GitHub/Gitee API 错误解释。
+3. 如果未来支持其他 Git 服务，在 `cloud/providers/` 下新增一个实现，`providers/index.js` 分发即可。
+4. 如继续扩展 UI，可为对话框引入 `create()` 工厂，彻底去掉模块级单例 `init()`。
 
 重构建议小步提交。涉及云同步、存档替换、token 过滤的改动，每一步都应进游戏验证上传和下载。

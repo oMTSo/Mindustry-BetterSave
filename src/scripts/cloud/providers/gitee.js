@@ -1,6 +1,6 @@
 // Gitee API：使用 tree/blob 读取，用 commits actions 实现覆盖式同步。
-const http = require('bettersave/tools/http');
-const types = require('bettersave/tools/type');
+const http = require('bettersave/platform/http');
+const types = require('bettersave/platform/types');
 
 function encodeParam(v) {
     return encodeURIComponent(v);

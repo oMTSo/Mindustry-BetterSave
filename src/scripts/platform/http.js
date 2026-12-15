@@ -1,6 +1,10 @@
 // HTTP 客户端：封装 Arc GET/POST，并在 POST 失败时使用 Java URLConnection 兜底。
 const defaultUA = 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/117.0.0.0 Safari/537.36';
 
+// 网络超时（毫秒）：连接快超时，读写给足大文件余量。过短会误伤慢速大文件上传，过长会让失败/取消等太久。
+const connectTimeoutMs = 15000;
+const readTimeoutMs = 120000;
+
 function checkUA(header) {
     if (header['User-Agent'] != undefined) return header;
     if (header['user-agent'] != undefined) return header;
@@ -36,7 +40,7 @@ function requestWithArcBody(method, url, header, body) {
     let req = new Packages.arc.util.Http.request(method, url);
     req.content = new java.lang.String(body, java.nio.charset.Charset.forName("UTF-8"));
     req.contentStream = null;
-    req.timeout = 3600000;
+    req.timeout = readTimeoutMs;
     let h = checkUA(header);
     for (let i in h) req.header(i, h[i]);
     return handleRequest(req);
@@ -77,8 +81,8 @@ function requestPostWithUrlConnection(url, header, body) {
 
     let conn = new java.net.URL(url).openConnection();
     invokePublic('java.net.URLConnection', 'setDoOutput', ['boolean'], conn, [java.lang.Boolean.TRUE]);
-    invokePublic('java.net.URLConnection', 'setConnectTimeout', ['int'], conn, [new java.lang.Integer(3600000)]);
-    invokePublic('java.net.URLConnection', 'setReadTimeout', ['int'], conn, [new java.lang.Integer(3600000)]);
+    invokePublic('java.net.URLConnection', 'setConnectTimeout', ['int'], conn, [new java.lang.Integer(connectTimeoutMs)]);
+    invokePublic('java.net.URLConnection', 'setReadTimeout', ['int'], conn, [new java.lang.Integer(readTimeoutMs)]);
     invokePublic('java.net.HttpURLConnection', 'setFixedLengthStreamingMode', ['int'], conn, [new java.lang.Integer(body.length)]);
 
     let h = checkUA(header);
@@ -136,7 +140,7 @@ exports.post = (url, header, body) => {
 
 exports.get = (url, header) => {
     let req = new Packages.arc.util.Http.get(url);
-    req.timeout = 3600000;
+    req.timeout = readTimeoutMs;
     let h = checkUA(header);
     for (let i in h) req.header(i, h[i]);
     return handleRequest(req);

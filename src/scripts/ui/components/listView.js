@@ -1,5 +1,6 @@
 // 通用列表对话框组件：封装带图标、文字和操作按钮的列表项。
-const ui = require("bettersave/ui/ui");
+const ui = require('bettersave/ui/components/table');
+const metrics = require('bettersave/ui/components/metrics');
 
 exports.init = () => {
 
@@ -7,8 +8,8 @@ exports.init = () => {
         dialog: null,
         onRebuildFunc: () => { },
         pane: null,
-        h: 110,
-        w: Math.min(Core.graphics.getWidth() / Packages.arc.scene.ui.layout.Scl.scl(1.05), 520)
+        h: metrics.listRowHeight(),
+        w: metrics.listItemWidth()
     };
 
     ret.dialog = new Packages.mindustry.ui.dialogs.BaseDialog("");
@@ -17,11 +18,11 @@ exports.init = () => {
     ret.rebuild = () => {
         if (ret.dialog == null) return;
 
-        ret.h = 110;
-        ret.w = Math.min(Core.graphics.getWidth() / Packages.arc.scene.ui.layout.Scl.scl(1.05), 520);
+        ret.h = metrics.listRowHeight();
+        ret.w = metrics.listItemWidth();
 
         ret.dialog.cont.clear();
-        ret.dialog.cont.defaults().width(Math.min(Core.graphics.getWidth() / Packages.arc.scene.ui.layout.Scl.scl(0.9), 556)).pad(4);
+        ret.dialog.cont.defaults().width(metrics.listContentWidth()).pad(4);
 
         ret.dialog.cont.row();
 
@@ -93,7 +94,7 @@ exports.init = () => {
         return o;
     };
 
-    ret.rebuilt = (f) => {
+    ret.render = (f) => {
         ret.onRebuildFunc = f;
     };
 

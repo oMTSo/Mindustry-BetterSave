@@ -1,5 +1,6 @@
 // 本地同步状态：记录本地同步内容发生过增删改，用于删除类变更的冲突检测。
-const config = require('bettersave/core/config');
+const paths = require('bettersave/store/paths');
+const store = require('bettersave/store/jsonStore');
 
 const syncConfigName = 'sync';
 
@@ -8,7 +9,7 @@ function makeDeviceId() {
 }
 
 exports.markLocalChanged = () => {
-    if (!config.isInited()) config.init();
+    if (!paths.isInited()) paths.init();
     let meta = Object.assign({
         version: 2,
         updatedAt: '',
@@ -18,7 +19,7 @@ exports.markLocalChanged = () => {
         deviceName: 'Mindustry',
         fileCount: 0,
         files: {}
-    }, config.readConfig(syncConfigName));
+    }, store.readConfig(syncConfigName));
     meta.localDirtyAt = new Date().toISOString();
-    config.writeConfig(syncConfigName, meta);
+    store.writeConfig(syncConfigName, meta);
 };

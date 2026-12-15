@@ -1,10 +1,10 @@
 // 云同步入口：编排本地快照、Git API 和游戏重载流程。
-const save = require('bettersave/core/save');
-const control = require('bettersave/core/control');
-const cloudConfig = require('bettersave/cloud/cloudConfig');
-const localSnapshot = require('bettersave/cloud/localSnapshot');
-const github = require('bettersave/cloud/githubGitApi');
-const gitee = require('bettersave/cloud/giteeGitApi');
+const save = require('bettersave/archive/saveArchive');
+const control = require('bettersave/game/control');
+const cloudConfig = require('bettersave/cloud/config');
+const localSnapshot = require('bettersave/cloud/snapshot');
+const profiles = require('bettersave/player/profiles');
+const providers = require('bettersave/cloud/providers/index');
 
 exports.init = () => {
     cloudConfig.init();
@@ -26,14 +26,9 @@ exports.isEnable = () => {
 exports.testAsync = (obj, onSuccess, onError) => {
     let conf = obj || cloudConfig.read();
     runBackground(() => {
-        return providerApi(conf).testRepository(conf);
+        return providers.providerApi(conf).testRepository(conf);
     }, onSuccess, onError);
 };
-
-function providerApi(conf) {
-    if (conf && conf.provider === 'gitee') return gitee;
-    return github;
-}
 
 function makeCancelError() {
     let e = new Error('Cloud sync cancelled.');
@@ -92,14 +87,21 @@ function concludeSyncState(state) {
 exports.inspectSyncAsync = (obj, onSuccess, onError) => {
     let conf = obj || cloudConfig.read();
     runBackground(() => {
-        let ok = providerApi(conf).testRepository(conf);
-        if (!ok) return { ok: false };
+        let start = new Date().getTime();
+        let ok = providers.providerApi(conf).testRepository(conf);
+        let connectMs = new Date().getTime() - start;
+        if (!ok) {
+            print('Cloud test failed. Connect: ' + connectMs + ' ms');
+            return { ok: false, connectMs: connectMs };
+        }
 
         let state = syncState(conf);
+        print('Cloud test ok. Connect: ' + connectMs + ' ms');
         return {
             ok: true,
             state: state,
-            conclusion: concludeSyncState(state)
+            conclusion: concludeSyncState(state),
+            connectMs: connectMs
         };
     }, onSuccess, onError);
 };
@@ -132,7 +134,7 @@ function metaTime(meta) {
 }
 
 function syncState(conf, cancelToken) {
-    let api = providerApi(conf);
+    let api = providers.providerApi(conf);
     checkCancelled(cancelToken);
     let localMeta = localSnapshot.readLocalMeta();
     checkCancelled(cancelToken);
@@ -313,7 +315,7 @@ exports.uploadSavesAsync = (options, onSuccess, onError, onConflict) => {
             checkCancelled(cancelToken);
             let localFiles = localSnapshot.collectUploadFiles(cancelToken);
             checkCancelled(cancelToken);
-            let api = providerApi(conf);
+            let api = providers.providerApi(conf);
             let remoteMeta = check.remoteMeta || api.readRemoteMeta(conf, cancelToken);
             checkCancelled(cancelToken);
             applyReusableBlobShas(localFiles, remoteMeta);
@@ -365,7 +367,7 @@ exports.downloadSavesAsync = (options, onSuccess, onError, onConflict) => {
         }
 
         checkCancelled(cancelToken);
-        let api = providerApi(conf);
+        let api = providers.providerApi(conf);
         let remoteState = api.readBranchState(conf, cancelToken);
         let localManifest = localSnapshot.collectLocalFileManifest(cancelToken);
         let paths = changedRemotePaths(remoteState.meta, localManifest);
@@ -396,6 +398,8 @@ exports.downloadSavesAsync = (options, onSuccess, onError, onConflict) => {
             checkCancelled(cancelToken);
             localSnapshot.replaceLocalFiles(result.remoteFiles, result.remoteMeta);
             if (result.remoteMeta) localSnapshot.writeLocalMeta(result.remoteMeta);
+            // 下载替换了本地 config/players，需要让内存中的玩家档案重新读取磁盘。
+            profiles.init();
             if (!applyLatestLocalSave()) control.reloadSave();
             print('Download Sync Complete. Files: ' + result.remoteFiles.length);
             if (onSuccess) onSuccess(result.remoteFiles.length);
@@ -414,7 +418,7 @@ exports.clearCloudAsync = (onSuccess, onError) => {
     }
 
     runBackground(() => {
-        providerApi(conf).replaceBranchTree(conf, [], 'Clear cloud save via bettersave');
+        providers.providerApi(conf).replaceBranchTree(conf, [], 'Clear cloud save via bettersave');
         cloudConfig.clearLastSaveTime();
         print('Cloud Clear Complete.');
         return 0;
