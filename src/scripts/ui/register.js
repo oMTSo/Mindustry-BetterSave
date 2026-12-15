@@ -4,6 +4,7 @@ const playerDialog = require('bettersave/ui/dialogs/player');
 const cloudSettingDialog = require('bettersave/ui/dialogs/cloud');
 const aboutDialog = require('bettersave/ui/dialogs/about');
 const inputDialog = require('bettersave/ui/components/input');
+const cloudActions = require('bettersave/ui/cloudActions');
 const profiles = require('bettersave/player/profiles');
 
 exports.register = () => {
@@ -24,21 +25,44 @@ exports.register = () => {
         t.table(Tex.button, tt => {
             tt.defaults().size(280, 60).left();
             let style = Styles.flatt;
+            let guard = () => cloudActions.checkConfigured();
 
+            // 快速操作
+            tt.button('@menu.quickSave', Icon.downOpen, style, () => {
+                mainDialog.quickSave();
+            }).marginLeft(4);
+
+            tt.row();
+
+            tt.button('@menu.quickLoad', Icon.upOpen, style, () => {
+                mainDialog.quickLoad();
+            }).marginLeft(4);
+
+            tt.row();
+
+            cloudActions.uploadButton(tt, { label: '@menu.upload', style: style, guard: guard }).marginLeft(4);
+
+            tt.row();
+
+            cloudActions.downloadButton(tt, { label: '@menu.download', style: style, guard: guard }).marginLeft(4);
+
+            tt.row();
+
+            // 对话框入口
             tt.button('@menu.saveMgr', Icon.save, style, () => {
                 mainDialog.dialog.show();
             }).marginLeft(4);
 
             tt.row();
 
-            tt.button('@menu.multiplayer', Icon.players, style, () => {
-                playerDialog.dialog.show();
+            tt.button('@cloudConfig.title', Icon.host, style, () => {
+                cloudSettingDialog.dialog.show();
             }).marginLeft(4);
 
             tt.row();
 
-            tt.button('@cloudConfig.title', Icon.host, style, () => {
-                cloudSettingDialog.dialog.show();
+            tt.button('@menu.multiplayer', Icon.players, style, () => {
+                playerDialog.dialog.show();
             }).marginLeft(4);
 
             tt.row();

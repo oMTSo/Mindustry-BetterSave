@@ -185,24 +185,32 @@ exports.test = (conf, onReport) => {
 
 exports.uploadButton = (parent, opts) => {
     opts = opts || {};
-    return parent.button("@cloudConfig.upload", Icon.upload, () => {
+    let listener = () => {
         if (opts.guard && !opts.guard()) return;
         confirmCloud("@cloudSave.title", "@cloudSave.syncToComfirm", () => {
             cloud.init();
             exports.upload({ onDone: opts.onDone });
         });
-    });
+    };
+    let label = opts.label || "@cloudConfig.upload";
+    return opts.style
+        ? parent.button(label, Icon.upload, opts.style, listener)
+        : parent.button(label, Icon.upload, listener);
 };
 
 exports.downloadButton = (parent, opts) => {
     opts = opts || {};
-    return parent.button("@cloudConfig.download", Icon.download, () => {
+    let listener = () => {
         if (opts.guard && !opts.guard()) return;
         confirmCloud("@cloudSave.title", "@cloudSave.syncFromComfirm", () => {
             cloud.init();
             exports.download({ onDone: opts.onDone });
         });
-    });
+    };
+    let label = opts.label || "@cloudConfig.download";
+    return opts.style
+        ? parent.button(label, Icon.download, opts.style, listener)
+        : parent.button(label, Icon.download, listener);
 };
 
 exports.showLoading = showLoading;

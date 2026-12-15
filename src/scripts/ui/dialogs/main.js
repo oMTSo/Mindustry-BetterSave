@@ -17,6 +17,44 @@ function formatNumStr(num, length) {
     return ret;
 }
 
+function sortSaveDesc(lst) {
+    return lst.sort((a, b) => {
+        for (let i = 0; i < 6; i++) {
+            if (a.time[i] !== b.time[i]) return b.time[i] - a.time[i];
+        }
+        return 0;
+    });
+}
+
+// 快速存档：等同存档管理里的“保存存档”。
+exports.quickSave = () => {
+    inputDialog.begin(Core.bundle.get('saveMgr.backupSaveName'), "", Core.bundle.get('saveMgr.backupSaveName'), (v) => {
+        Vars.ui.loadAnd("@saveMgr.backuping", () => {
+            save.make(v).writeToSavePath();
+            if (mainDialog != null) mainDialog.rebuild();
+            Vars.ui.showInfoFade("@saveMgr.backuped");
+        });
+    });
+};
+
+// 快速读档：用最新保存的备份覆盖当前游戏内容。
+exports.quickLoad = () => {
+    let lst = sortSaveDesc(save.readAll());
+    if (lst.length == 0) {
+        Vars.ui.showOkText('@saveMgr.title', '@saveMgr.noAnyBackup', () => { });
+        return;
+    }
+    let latest = lst[0];
+    let saveName = (latest.name.length == 0) ? Core.bundle.get('saveMgr.untitled') : latest.name;
+    Vars.ui.showConfirm("@saveMgr.restoreBackup", Core.bundle.format('saveMgr.restoreBackupComfirm', saveName), () => {
+        Vars.ui.loadAnd("@saveMgr.restoring", () => {
+            latest.apply();
+            if (mainDialog != null) mainDialog.rebuild();
+            Vars.ui.showInfoFade("@saveMgr.restored");
+        });
+    });
+};
+
 exports.init = () => {
     mainDialog = listView.init();
     mainDialog.setTitle('@saveMgr.title');
@@ -97,14 +135,7 @@ exports.init = () => {
 
         let saveLst = save.readAll();
 
-        saveLst.sort((a, b) => {
-            for (let i = 0; i < 6; i++) {
-                if (a.time[i] !== b.time[i]) {
-                    return b.time[i] - a.time[i];
-                }
-            }
-            return 0;
-        });
+        sortSaveDesc(saveLst);
 
         if (saveLst.length == 0) {
             mainDialog.text("@saveMgr.noAnyBackup").color(Packages.arc.graphics.Color.lightGray).pad(4);
