@@ -6,6 +6,7 @@ const ui = require('bettersave/ui/register');
 const cloudActions = require('bettersave/ui/cloudActions');
 const editor = require('bettersave/game/editor');
 const control = require('bettersave/game/control');
+const debug = require('bettersave/debug/index');
 
 print('bettersave v' + version.major.toString() + '.' + version.minor.toString() + '.' + version.bugFix.toString());
 
@@ -13,6 +14,7 @@ Events.on(ClientLoadEvent, () => {
     editor.removeFiles();
     Time.run(10, () => {
         ui.register();
+        debug.register();
         save.init();
         control.onCampaignQuit(() => {
             editor.removeFiles();

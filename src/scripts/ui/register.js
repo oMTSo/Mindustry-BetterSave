@@ -28,13 +28,13 @@ exports.register = () => {
             let guard = () => cloudActions.checkConfigured();
 
             // 快速操作
-            tt.button('@menu.quickSave', Icon.downOpen, style, () => {
+            tt.button('@menu.quickSave', Icon.folder, style, () => {
                 mainDialog.quickSave();
             }).marginLeft(4);
 
             tt.row();
 
-            tt.button('@menu.quickLoad', Icon.upOpen, style, () => {
+            tt.button('@menu.quickLoad', Icon.folderOpen, style, () => {
                 mainDialog.quickLoad();
             }).marginLeft(4);
 
@@ -55,7 +55,7 @@ exports.register = () => {
 
             tt.row();
 
-            tt.button('@cloudConfig.title', Icon.host, style, () => {
+            tt.button('@cloudConfig.title', Icon.cloud, style, () => {
                 cloudSettingDialog.dialog.show();
             }).marginLeft(4);
 
