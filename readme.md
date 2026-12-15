@@ -2,152 +2,152 @@
 
 # BetterSave
 
-- English manual: [README_EN.md](README_EN.md)
+- 寻找 [中文说明](README_CN.md)?
 
-BetterSave 是一个 Mindustry 脚本模组，用于增强本地存档管理，并提供基于 GitHub / Gitee 仓库的云存档同步。
+BetterSave is a Mindustry script mod that enhances local save management and adds cloud save sync backed by GitHub or Gitee repositories.
 
-本模组由 SaveMaster 改造而来。云存档采用「覆盖式同步」：上传用本地覆盖云端，下载用云端覆盖本地，不做自动合并；多设备冲突时由你根据提示选择保留哪一边。
+It is adapted from SaveMaster. Cloud sync is "overwrite sync": upload overwrites the cloud with local content, download overwrites local with cloud content. There is no automatic merge; on multi-device conflicts, you choose which side to keep based on the prompts.
 
-⚠️ **注意：项目仍在开发中，可能存在问题，使用前请先备份存档！**
+⚠️ **Warning: the project is still under development and may have issues. Back up your saves before use!**
 
-## 主要功能
+## Features
 
-- 把当前存档、蓝图和战役设置打包成 `.smsf` 备份，可在游戏内创建、恢复、编辑、删除。
-- 一键「快速存档 / 快速读档」。
-- 在同一台设备上维护多个玩家档案，随时切换。
-- 用 GitHub 或 Gitee 仓库做云存档，支持上传、下载、清空云端。
-- 上传 / 下载按文件变化增量传输，慢设备上更快。
-- 启动时后台检查云端是否更新，需要时才提示下载。
-- 覆盖前检查本地 / 云端时间与游戏版本，避免误覆盖。
-- 可设置「最大存档数」和「自动保存间隔」。
+- Package current saves, blueprints and campaign settings into `.smsf` backups you can create, restore, edit and delete in-game.
+- One-click "Quick Save / Quick Load".
+- Keep and switch between multiple local player profiles on the same device.
+- Use a GitHub or Gitee repository as cloud storage: upload, download, clear cloud.
+- Incremental transfer based on file changes — faster on slow devices.
+- Background check at startup; prompts a download only when the cloud is newer.
+- Checks local/cloud time and game version before overwriting.
+- Settings for "Max Saves" and "Auto Save interval".
 
-## 安装
+## Installation
 
-1. 下载或打包本项目。
-2. 把模组放入 Mindustry 的 `mods` 目录。
-3. 启动 Mindustry。
-4. 打开 `设置 -> 存档`。
+1. Download or package this project.
+2. Put the mod into Mindustry's `mods` directory.
+3. Launch Mindustry.
+4. Open `Settings -> Saves`.
 
-## 快速上手
+## Quick Start
 
-进入 `设置 -> 存档` 后：
+After opening `Settings -> Saves`:
 
-| 入口 | 作用 |
+| Entry | What it does |
 | --- | --- |
-| 快速存档 | 不用输入名称，直接备份当前存档 |
-| 快速读档 | 用最新的一份备份覆盖当前存档 |
-| 上传 / 下载 | 云同步快捷入口 |
-| 存档管理 | 查看、恢复、编辑、删除本地备份 |
-| 云存档选项 | 配置 GitHub / Gitee 与云同步 |
-| 多玩家 | 管理并切换本地玩家档案 |
-| 设置 | 最大存档数、自动保存 |
-| 关于 | 版本与说明 |
+| Quick Save | Back up the current save directly, no name prompt |
+| Quick Load | Overwrite the current save with the latest backup |
+| Upload / Download | Cloud sync shortcuts |
+| Saves Manager | View, restore, edit and delete local backups |
+| Cloud Save Options | Configure GitHub / Gitee and cloud sync |
+| Players | Manage and switch local player profiles |
+| Settings | Max saves, auto save |
+| About | Version and info |
 
-第一次使用建议：先点「快速存档」做一份本地备份，再配置云存档并点「测试」确认连接正常。
+For the first run: click "Quick Save" to make a local backup, then configure cloud sync and click "Test".
 
-## 本地存档管理
+## Local Save Management
 
-`设置 -> 存档 -> 存档管理`
+`Settings -> Saves -> Saves Manager`
 
-- **备份当前存档**：点当前存档条目旁的向下按钮，输入名称后保存。
-- **恢复备份**：在列表中点向上按钮，确认后用该备份覆盖当前存档。
-- **编辑备份中的地图**：点铅笔按钮进入地图编辑，保存后写回备份。
-- **删除备份**：点删除按钮。
+- **Back up current save**: click the down arrow next to the current save, enter a name and save.
+- **Restore a backup**: click the up arrow on a list item and confirm.
+- **Edit the map inside a backup**: click the pencil button, edit, and it is written back to the backup.
+- **Delete a backup**: click the delete button.
 
-备份内容包括：当前存档文件、蓝图、与战役进度相关的设置。
+A backup contains: the current save files, blueprints, and campaign-related settings.
 
-## 快速存档 / 快速读档
+## Quick Save / Quick Load
 
-- **快速存档**：无需输入名称，直接以「快速存档」为名新建一份备份。
-- **快速读档**：用最新的一份备份覆盖当前存档（会有确认提示）。
+- **Quick Save**: creates a backup named "Quick Save" without asking for a name.
+- **Quick Load**: overwrites the current save with the latest backup (with a confirmation).
 
-## 设置
+## Settings
 
-`设置 -> 存档 -> 设置`
+`Settings -> Saves -> Settings`
 
-- **最大存档数**：滑块 0–100。滑到 0 表示不限制；默认 20。超过上限时，每次保存后会自动删除最旧的备份。
-- **自动保存时间**：滑块 0–90 分钟。滑到 0 表示关闭（默认关闭）。开启后每隔设定时间自动备份一次，名字为「自动存档」。
+- **Max Saves**: slider 0–100. 0 means unlimited; default 20. When exceeded, the oldest backups are removed after each save.
+- **Auto Save interval**: slider 0–90 minutes. 0 means off (default). When enabled, a backup named "Auto Save" is created every interval.
 
-## 多玩家
+## Players
 
-`设置 -> 存档 -> 多玩家`
+`Settings -> Saves -> Players`
 
-用于在同一台设备上维护多个本地玩家档案，每个档案保存各自的当前存档。可添加、重命名、切换、删除。
+Maintain multiple local player profiles on the same device. Each profile keeps its own current save. You can add, rename, switch and delete.
 
-切换玩家会替换当前本地存档，切换前建议先备份或上传。
+Switching replaces the current local save — back up or upload first if needed.
 
-## 云存档
+## Cloud Save
 
-支持 GitHub 与 Gitee，语义都是覆盖式同步。
+Both GitHub and Gitee are supported, with overwrite sync semantics.
 
-### 准备仓库
+### Prepare a repository
 
-- **GitHub**：新建一个仓库（建议私有），确认存在目标分支，例如 `main`。
-- **Gitee**：新建一个仓库（建议私有），确认存在目标分支，例如 `master` 或 `main`。
+- **GitHub**: create a repository (private recommended) and make sure the target branch exists, e.g. `main`.
+- **Gitee**: create a repository (private recommended) and make sure the target branch exists, e.g. `master` or `main`.
 
-### 生成 Token
+### Create a token
 
-- **GitHub**：`Settings -> Developer settings -> Personal access tokens -> Tokens (classic) -> Generate new token (classic)`。私有仓库勾选 `repo`，公开仓库勾选 `public_repo`。Token 只显示一次，请立即复制保存。
-- **Gitee**：头像 `->` 设置 `->` 安全设置 `->` 私人令牌 `->` 生成新令牌，勾选 `repo`（必需），可选 `user_info`，按提示完成验证后复制。
+- **GitHub**: `Settings -> Developer settings -> Personal access tokens -> Tokens (classic) -> Generate new token (classic)`. For a private repo check `repo`; for a public repo check `public_repo`. The token is shown only once — copy it immediately.
+- **Gitee**: avatar `->` Settings `->` Security `->` Private tokens `->` Generate, check `repo` (required), optionally `user_info`, then copy.
 
-> ⚠️ Token 只保存在本地，请勿提交到仓库或分享给他人。若泄露请立即删除并重新生成。
+> ⚠️ Tokens are stored locally only. Never commit or share them. If leaked, revoke and regenerate.
 
-### 配置
+### Configure
 
-打开 `设置 -> 存档 -> 云存档选项`，填写：
+Open `Settings -> Saves -> Cloud Save Options` and fill in:
 
-- **令牌**：GitHub 或 Gitee 的 token。
-- **用户名**：仓库地址里的 owner。Gitee 必须小写，例如 `https://gitee.com/omtso/mindustry-saves` 填 `omtso`。
-- **仓库名称**：仓库地址里的 repo。Gitee 必须小写，例如上例填 `mindustry-saves`。
-- **分支**：GitHub 常见 `main`，Gitee 可能是 `master` 或 `main`。
-- **当前仓库**：点击按钮在 GitHub 和 Gitee 之间切换。
+- **Token**: your GitHub or Gitee token.
+- **Owner**: the owner in the repo URL. Gitee must be lowercase, e.g. `omtso` from `https://gitee.com/omtso/mindustry-saves`.
+- **Repo**: the repo name in the URL, lowercase on Gitee, e.g. `mindustry-saves`.
+- **Branch**: usually `main` on GitHub; `master` or `main` on Gitee.
+- **Current provider**: click to switch between GitHub and Gitee.
 
-然后：启用云存档 -> 保存配置 -> 测试。
+Then: enable cloud save -> Save Config -> Test.
 
-> 如果仓库属于组织 / 企业空间，「用户名」要填地址里的组织 path，而不是个人昵称。
+> If the repo belongs to an organization, use the organization path as the owner, not your personal nickname.
 
-### 上传 / 下载
+### Upload / Download
 
-- **上传**：用本地内容覆盖云端。上传前会自动保存当前状态，并生成一份名为「云存档」的本地备份。
-- **下载**：用云端内容覆盖本地。
-- 上传 / 下载前若检测到另一边更新或游戏版本不一致，会弹出确认，确认后仍然继续。
-- 下载不会替换本机的 token 配置。
+- **Upload**: overwrite the cloud with local content. It saves the current state first and creates a local backup named "Cloud Save".
+- **Download**: overwrite local with cloud content.
+- If the other side is newer or the game version differs, a confirmation appears; confirming still proceeds.
+- Download does not overwrite your local token config.
 
-### 启动检查
+### Startup check
 
-启用云存档后，游戏启动时会在后台检查云端是否有更新，只有云端更新时才提示下载。
+When cloud save is enabled, the game checks the cloud in the background at startup and only prompts to download when the cloud is newer.
 
-### 测试
+### Test
 
-「测试」按钮会检查仓库连接，并显示本地 / 云端时间与同步结论：
+The "Test" button checks the repository connection and shows local/cloud time and the sync conclusion:
 
-- **本地过期**：云端更新，建议先下载。
-- **云端过期**：本地更新，建议上传。
-- **两边都有更新**：需手动判断保留哪一边。
-- **一致**：没有检测到更新。
+- **Local expired**: cloud is newer, download first.
+- **Remote expired**: local is newer, upload.
+- **Both changed**: decide manually which side to keep.
+- **Synced**: no changes detected.
 
-## 常见问题
+## FAQ
 
-- **为什么建议用私有仓库？** 云存档包含你的游戏数据，虽然不会上传 token，但仍建议私有。
-- **Token 会上传到云端吗？** 不会。上传会跳过本地 token 配置文件。
-- **为什么会提示本地 / 云端过期？** 这是防止误覆盖的保护。比较了本地与云端时间，确认后仍可继续覆盖。
-- **为什么第一次同步比较慢？** 第一次没有可复用的记录，需要完整传输；之后才会增量。
-- **支持多设备自动合并冲突吗？** 暂不支持，只提示由你选择覆盖哪一边。
+- **Why a private repo?** Cloud saves contain your game data. Tokens are never uploaded, but a private repo is still recommended.
+- **Is my token uploaded?** No. The local token config file is skipped on upload.
+- **Why "local/remote expired"?** It's overwrite protection based on local/cloud time. You can still confirm and continue.
+- **Why is the first sync slow?** There is nothing reusable yet, so it transfers everything; later syncs are incremental.
+- **Multi-device auto-merge?** Not supported. You are prompted to choose which side overwrites.
 
-## 注意事项
+## Notes
 
-- 上传和下载都是覆盖操作，确认前请看清提示。
-- 多设备使用时，建议先点「测试」查看两边状态。
-- 首次使用云存档前，建议先手动备份一次。
-- 项目仍在开发中，重要存档请额外保留备份。
+- Upload and download are overwrite operations — read the prompts before confirming.
+- On multiple devices, click "Test" first to check both sides.
+- Make a manual backup before using cloud save for the first time.
+- The project is still under development; keep extra backups of important saves.
 
-## 致谢与开源许可 (Credits & License)
+## Credits & License
 
-本模组整体基于 **MIT License** 开源。
+This mod is licensed under the **MIT License**.
 
-同时，本模组在开发过程中参考并复用了项目 [savemaster](https://github.com/DSFdsfWxp/savemaster/tree/main) 的核心序列化、反序列化以及基础文件读写函数。非常感谢原作者 **Wxp** 的开源贡献！
+It references and reuses core serialization/deserialization and basic file IO functions from [savemaster](https://github.com/DSFdsfWxp/savemaster/tree/main). Many thanks to the original author **Wxp** for the open-source contribution!
 
-根据 MIT 开源协议的要求，以下保留原作者的版权声明：
+The original author's copyright notice is preserved below as required by the MIT License:
 
 ```text
 MIT License
