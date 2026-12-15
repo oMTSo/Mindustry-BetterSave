@@ -318,7 +318,7 @@ exports.uploadSavesAsync = (options, onSuccess, onError, onConflict) => {
         notifyPhase(options, 'transfer');
         try {
             checkCancelled(cancelToken);
-            save.make('cloudsave').writeToSavePath();
+            save.make('@saveMgr.name.cloudSave').writeToSavePath();
             checkCancelled(cancelToken);
         } catch (e) {
             if (!exports.isCancelled(e)) print(e);

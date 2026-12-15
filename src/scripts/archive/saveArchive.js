@@ -11,6 +11,15 @@ exports.init = () => {
     if (!paths.isInited()) paths.init();
 };
 
+// 存档显示名：空名显示“未命名”；以 @ 开头的名字（如快速存档、云存档）视为 bundle key，按当前语言翻译。
+// 这样默认名不写死语言，随游戏语言变化。
+exports.displayName = (obj) => {
+    let n = obj.name;
+    if (n == null || n.length == 0) return Core.bundle.get('saveMgr.untitled');
+    if (n.charAt(0) == '@') return Core.bundle.get(n.substring(1));
+    return n;
+};
+
 function isBetterSavePath(path, dir) {
     if (path == null) return false;
     let p = path.replace(/[\\]/g, '/');

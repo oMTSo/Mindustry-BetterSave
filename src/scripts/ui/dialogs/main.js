@@ -26,14 +26,12 @@ function sortSaveDesc(lst) {
     });
 }
 
-// 快速存档：等同存档管理里的“保存存档”。
+// 快速存档：无需输入名字，直接用默认名“快速存档”（@saveMgr.name.quickSave）备份当前存档。
 exports.quickSave = () => {
-    inputDialog.begin(Core.bundle.get('saveMgr.backupSaveName'), "", Core.bundle.get('saveMgr.backupSaveName'), (v) => {
-        Vars.ui.loadAnd("@saveMgr.backuping", () => {
-            save.make(v).writeToSavePath();
-            if (mainDialog != null) mainDialog.rebuild();
-            Vars.ui.showInfoFade("@saveMgr.backuped");
-        });
+    Vars.ui.loadAnd("@saveMgr.backuping", () => {
+        save.make('@saveMgr.name.quickSave').writeToSavePath();
+        if (mainDialog != null) mainDialog.rebuild();
+        Vars.ui.showInfoFade("@saveMgr.backuped");
     });
 };
 
@@ -45,7 +43,7 @@ exports.quickLoad = () => {
         return;
     }
     let latest = lst[0];
-    let saveName = (latest.name.length == 0) ? Core.bundle.get('saveMgr.untitled') : latest.name;
+    let saveName = save.displayName(latest);
     Vars.ui.showConfirm("@saveMgr.restoreBackup", Core.bundle.format('saveMgr.restoreBackupComfirm', saveName), () => {
         Vars.ui.loadAnd("@saveMgr.restoring", () => {
             latest.apply();
@@ -142,7 +140,7 @@ exports.init = () => {
         } else {
             for (let oo of saveLst) {
                 let o = oo;
-                let saveName = (o.name.length == 0) ? Core.bundle.get('saveMgr.untitled') : o.name;
+                let saveName = save.displayName(o);
                 let statusTxt = o.time[0].toString() + "/" + o.time[1].toString() + "/" + o.time[2].toString() + " " + formatNumStr(o.time[3], 2) + ":" + formatNumStr(o.time[4], 2) + ":" + formatNumStr(o.time[5], 2);
                 statusTxt += ("\n[lightgray]" + Core.bundle.format('saveMgr.fileNum', o.fileNum.toString()));
                 mainDialog.listCase('[accent]' + saveName, '[lightgray]' + statusTxt, Icon.save, () => { }, [
