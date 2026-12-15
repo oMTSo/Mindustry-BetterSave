@@ -80,10 +80,10 @@ betterSave/config/options.json     模组选项：最大存档数、自动保存
 4. 注册战役退出监听：
    - 退出战役后清理编辑器临时文件。
    - 初始化云配置。
-   - 如果云存档启用且不是联机客户端，提示用户是否上传。
+   - 如果云存档启用且不是联机客户端，后台检查同步状态；只有本地有更新时才提示上传（一致或仅云端更新时不弹窗）。
 5. 启动 `control.listen()`，监听战役退出。
 6. 初始化云配置。
-7. 如果云存档启用且不是联机客户端，后台检查远端是否比本地更新；只有远端更新时才弹下载提示。
+7. 如果云存档启用且不是联机客户端，后台检查同步状态；只有云端更新时才弹下载提示（一致或仅本地更新时不弹窗）。
 
 耗时任务不能直接阻塞主线程。云端 HTTP、远端 blob 读取、本地扫描、hash 计算都应在后台线程执行；UI、关闭地图、本地替换后的重载必须回到主线程。
 
@@ -155,7 +155,8 @@ cloud.isCancelled(e);
 职责：
 
 - 扫描本地同步目录：`config/`、`saves/`、`players/`。
-- 跳过敏感和本地状态文件：`config/cloudsave.json`、`config/sync.json`、`config/editor.json`、`config/options.json`（上传、本地更新时间判断和下载写入都跳过）。
+- 跳过设备本地文件：`config/cloudsave.json`、`config/sync.json`、`config/editor.json`（上传、本地更新时间判断和下载写入都跳过）。
+- `config/options.json` 默认参与同步；设置里关闭 `syncSettings` 后归入本地文件。远端没有 `config/options.json` 时，下载保留本地文件，避免清空本机设置。
 - 上传玩家 `.smsf` 前清洗历史残留的 `../bettersave/config/cloudsave.json`。
 - 计算文件 SHA-256。
 - 生成 `meta/sync.json` 的 version 2 manifest。
@@ -537,11 +538,11 @@ metrics.js    响应式尺寸计算
 - 云下载完成后（`cloud/sync.js`）。
 - 玩家切换恢复备份后（`player/profiles.js`）。
 
-`config/options.json` 不参与云同步，避免下载把它当作“远端不存在的文件”删除而重置设置。
+`config/options.json` 默认参与云同步（可关），但远端 manifest 没有它时下载会保留本地文件，避免重置设置。
 
 ### 自动保存
 
-`save.applyAutoSave()` 用 `Time.run` 在主线程循环调度，间隔为 `options.autoSaveMinutes` 分钟（0 为关闭，默认关闭）。设置变化时自增 `autoSaveGeneration` 取消旧链。只在「地图内、非联机客户端」时真正保存；不要在 `Timer` 子线程里跑游戏逻辑。
+`save.applyAutoSave()` 注册 `Events.run(Trigger.update, ...)`，用墙钟累计，间隔为 `options.autoSaveMinutes` 分钟（0 为关闭，默认关闭）；不在图内时顺延。不用 `Time.run`，因为 `Logic.reset()` 会 `Time.clear()` 清空所有延时任务。
 
 ## 云同步语义
 
@@ -630,8 +631,13 @@ metrics.js    响应式尺寸计算
 
 启动时：
 
-- 后台只读取远端 `meta/sync.json`。
-- 只有远端 `updatedAt` 大于本地 `updatedAt` 时才弹下载提示。
+- 后台读取远端 `meta/sync.json`，只有远端更新（`remoteTime > localBaseTime`）时才弹下载提示。
+- 一致或仅本地更新时不弹窗。
+
+退出战役时：
+
+- 同样先做云端检查，只有本地有更新（结论不是 `synced` / `localExpired`）时才弹上传提示。
+- 一致或仅云端更新时不弹窗。
 
 测试按钮结论：
 
@@ -652,7 +658,7 @@ metrics.js    响应式尺寸计算
    - 跳过 `config/cloudsave.json`。
    - 跳过 `config/sync.json`。
    - 跳过 `config/editor.json`。
-   - 跳过 `config/options.json`。
+   - 如果设置里关闭了 `syncSettings`，跳过 `config/options.json`。
    - 清洗玩家 `.smsf` 中历史残留的 token 配置文件。
 8. 对清洗后的数据计算 SHA-256。
 9. 读取远端 `meta/sync.json`。
@@ -793,7 +799,7 @@ betterSave/config/cloudsave.json
 - 不上传 `config/cloudsave.json`。
 - 不上传 `config/sync.json`。
 - 不上传 `config/editor.json`。
-- 不上传 `config/options.json`（本地设置）。
+- `config/options.json` 默认上传；关闭 `syncSettings` 后不上传。
 - 玩家 `.smsf` 上传前必须清理历史残留的 `../bettersave/config/cloudsave.json`。
 - 下载替换本地配置时必须保留本机 `config/cloudsave.json`。
 - 远端路径写入本地前必须检查，拒绝包含 `..` 或绝对路径的远端路径。
@@ -817,10 +823,10 @@ Mindustry 设置菜单：
 - 设置
 - 关于
 
-云同步也可能在以下时机被触发：
+云同步也可能在以下时机被触发（两处都先做云端检查，一致时不弹窗）：
 
-- 游戏启动后检测到远端更新，提示下载。
-- 战役退出后提示上传。
+- 游戏启动后，仅当云端更新时提示下载。
+- 战役退出后，仅当本地更新时提示上传。
 
 ## 线程边界
 

@@ -111,7 +111,7 @@ const cloud = require('bettersave/cloud/sync');
 1. 主线程保存当前游戏状态并生成一份 `cloudsave` 本地 `.smsf` 备份。
 2. 后台线程读取远端 `meta/sync.json`，如果远端比本地上次同步更新，则回主线程提示“本地过期”。
 3. 用户确认覆盖后，后台线程扫描本地 `betterSave/config`、`betterSave/saves`、`betterSave/players`。
-4. 过滤设备本地文件：`config/cloudsave.json`、`config/sync.json`、`config/editor.json`、`config/options.json`，避免上传本地 token、本地状态、编辑器临时状态和模组选项。
+4. 过滤设备本地文件：`config/cloudsave.json`、`config/sync.json`、`config/editor.json`（若设置里关闭了 `syncSettings`，`config/options.json` 也在此列）。
 5. 清洗玩家 `.smsf` 中历史残留的 `../bettersave/config/cloudsave.json`。
 6. 对清洗后的上传数据计算 SHA-256，并读取远端 `meta/sync.json` 中的 `files` manifest。
 7. 如果同路径文件 hash 未变化且远端 manifest 有 `blobSha`，复用该 blob；只有变化文件才需要上传。
@@ -172,7 +172,8 @@ const cloud = require('bettersave/cloud/sync');
 
 - 上传前：如果远端 `updatedAt` 大于本地 `updatedAt`，提示“本地过期”。
 - 下载前：如果本地 `updatedAt` 大于远端 `updatedAt`，或本地同步文件在 `localSyncedAt` 后被修改，或 `localDirtyAt` 晚于 `localSyncedAt`，提示“云端过期”。
-- 启动时：后台只读取远端 `meta/sync.json`，只有远端 `updatedAt` 大于本地 `updatedAt` 时才弹下载提示。
+- 启动时：后台读取远端 `meta/sync.json`，只有远端更新（`remoteTime > localBaseTime`）时才弹下载提示；一致或仅本地更新时不弹。
+- 退出战役时：同样先做云端检查，只有本地有更新（结论不是 `synced` / `localExpired`）时才弹上传提示。
 - `config/editor.json` 是地图编辑器临时文件清理状态，启动时可能被 `editor.removeFiles()` 重写，不应参与上传或本地更新时间判断。
 - `files` manifest 只记录真正同步的 `config/`、`saves/`、`players/` 文件，不记录 `meta/sync.json` 自身。
 - 旧版或缺失 `files` manifest 时必须走全量 fallback；成功上传后会写入新版 `version: 2` 元数据。
@@ -218,14 +219,14 @@ const cloud = require('bettersave/cloud/sync');
   - `saveArchive.writeToSavePath()`（快速存档 / 手动备份 / 自动保存 / 云上传前的本地备份）。
   - 云下载完成后（`cloud/sync.js`）。
   - 玩家切换恢复备份后（`player/profiles.js`）。
-- `config/options.json` 是本地设置，不参与云同步；否则云下载会把它当成“远端没有的文件”删掉，重置设置。
+- `config/options.json` 默认随云同步，可在设置里关闭（`options.syncSettings`）。为避免云下载清空本机设置，若远端 manifest 里没有 `config/options.json`，下载时会保留本地文件（见 `cloud/snapshot.js`）。
 
 ### 自动保存
 
-- `saveArchive.applyAutoSave()` 用 `Time.run` 在主线程循环调度，间隔为 `autoSaveMinutes` 分钟。
+- `saveArchive.applyAutoSave()` 注册一个 `Events.run(Trigger.update, ...)` 监听，用墙钟（`new Date().getTime()`）累计，间隔为 `autoSaveMinutes` 分钟。
 - `autoSaveMinutes` 为 0 表示关闭（默认关闭）。
-- 不要在 `Timer` 子线程里跑游戏/脚本逻辑，避免 Rhino Context 问题；设置变更通过自增 `autoSaveGeneration` 取消旧链。
-- 只在「地图内、非联机客户端」时真正保存。
+- **不要用 `Time.run` 做长计时**：`Logic.reset()` 会调用 `Time.clear()` 清空所有延时任务，从菜单设好的计时器一进图就没了。
+- 只在「地图内、非联机客户端」时计时与保存；不在图内时把下次时间顺延。
 
 ### 游戏版本检查
 
@@ -382,7 +383,8 @@ cloud.checkRemoteUpdateAsync(onSuccess, onError);
 
 已实现的防护：
 
-- `cloud/snapshot.js` 跳过设备本地文件：`config/cloudsave.json`（token）、`config/sync.json`、`config/editor.json`、`config/options.json`；上传、本地更新时间判断、下载写入都跳过。
+- `cloud/snapshot.js` 跳过设备本地文件：`config/cloudsave.json`（token）、`config/sync.json`、`config/editor.json`；上传、本地更新时间判断、下载写入都跳过。
+- `config/options.json` 默认参与同步；设置里关闭 `syncSettings` 后归入本地文件。远端 manifest 没有 `config/options.json` 时，下载保留本地文件而不是删除。
 - 上传玩家 `.smsf` 前会过滤历史残留的 `../bettersave/config/cloudsave.json`。
 - 下载替换本地配置时会保留本机的 `config/cloudsave.json`。
 

@@ -58,6 +58,24 @@ function confirmCloud(title, text, onConfirm) {
 }
 exports.confirmCloud = confirmCloud;
 
+// 提示下载（调用方负责判断是否该弹：启动时云端更新才弹）。
+exports.promptDownload = (opts) => {
+    opts = opts || {};
+    confirmCloud("@cloudSave.title", "@cloudSave.syncFromComfirm", () => {
+        cloud.init();
+        exports.download({ onDone: opts.onDone });
+    });
+};
+
+// 提示上传（调用方负责判断是否该弹：退出战役时本地有更新才弹）。
+exports.promptUpload = (opts) => {
+    opts = opts || {};
+    confirmCloud("@cloudSave.title", "@cloudSave.syncToComfirm", () => {
+        cloud.init();
+        exports.upload({ onDone: opts.onDone });
+    });
+};
+
 // 校验已保存的云配置是否可用于上传/下载。
 exports.checkConfigured = (conf) => {
     let c = conf || cloud.getConfig();

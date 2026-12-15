@@ -5,14 +5,29 @@ const save = require('bettersave/archive/saveArchive');
 const fs = require('bettersave/platform/file');
 const localSyncState = require('bettersave/store/localSyncState');
 const gameVersion = require('bettersave/cloud/gameVersion');
+const options = require('bettersave/store/options');
 
 const cloudConfigFile = 'cloudsave.json';
 const syncConfigName = 'sync';
 const syncConfigFile = 'sync.json';
 const remoteSyncPath = 'meta/sync.json';
 const archivedCloudConfigPath = '../bettersave/config/cloudsave.json';
-// 这些是设备本地状态，不参与云同步：本地 token、本地同步元数据、编辑器临时状态、模组选项。
-const ignoredConfigFiles = [cloudConfigFile, syncConfigFile, 'editor.json', 'options.json'];
+// 永远不参与云同步的设备本地状态：本地 token、本地同步元数据、编辑器临时状态。
+const ignoredConfigFiles = [cloudConfigFile, syncConfigFile, 'editor.json'];
+const optionsConfigFile = 'options.json';
+
+// 只有真正属于云存档的数据才参与上传和本地更新时间判断。
+// options.json（模组设置）默认随云同步，可在设置里关闭 syncSettings；关闭后归入本地文件。
+function isLocalOnlyConfig(fn) {
+    if (ignoredConfigFiles.includes(fn)) return true;
+    if (fn == optionsConfigFile && options.get('syncSettings') === false) return true;
+    return false;
+}
+
+function shouldSyncLocalFile(prefix, fn) {
+    if (prefix == 'config' && isLocalOnlyConfig(fn)) return false;
+    return true;
+}
 
 function isSyncedPath(path) {
     return path.startsWith('config/') || path.startsWith('saves/') || path.startsWith('players/');
@@ -28,12 +43,6 @@ function readPreservedCloudConfig() {
     let path = paths.configDir + '/' + cloudConfigFile;
     if (!fs.pathExist(path)) return null;
     return fs.readFile(path);
-}
-
-// 只有真正属于云存档的数据才参与上传和本地更新时间判断。
-function shouldSyncLocalFile(prefix, fn) {
-    if (prefix == 'config' && ignoredConfigFiles.includes(fn)) return false;
-    return true;
 }
 
 function makeDeviceId() {
@@ -177,7 +186,7 @@ function readLocalFilesInDir(dir, prefix, options, cancelToken) {
 function writeDownloadedFile(remotePath, data) {
     checkSafeRemotePath(remotePath);
     if (!isSyncedPath(remotePath)) return;
-    if (remotePath.startsWith('config/') && ignoredConfigFiles.includes(remotePath.substring(7))) return;
+    if (remotePath.startsWith('config/') && isLocalOnlyConfig(remotePath.substring(7))) return;
 
     if (remotePath.startsWith('config/')) {
         fs.writeFile(paths.configDir + '/' + remotePath.substring(7), data);
@@ -214,7 +223,11 @@ function removeLocalFilesNotInManifest(dir, prefix, manifest) {
         if (fs.isDir(abs)) continue;
 
         let remotePath = prefix + '/' + fn;
-        if (typeof manifest[remotePath] == 'undefined') fs.removeFile(abs);
+        if (typeof manifest[remotePath] == 'undefined') {
+            // 远端从未包含过 options.json 时保留本地设置，避免云下载清空本机设置。
+            if (prefix == 'config' && fn == optionsConfigFile) continue;
+            fs.removeFile(abs);
+        }
     }
 }
 

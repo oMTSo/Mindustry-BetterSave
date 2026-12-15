@@ -5,7 +5,8 @@ const store = require('bettersave/store/jsonStore');
 function defaultConfig() {
     return {
         maxSaves: 20,          // 0 表示无限制
-        autoSaveMinutes: 0     // 0 表示关闭自动保存
+        autoSaveMinutes: 0,    // 0 表示关闭自动保存
+        syncSettings: true     // 是否把 options.json（本机设置）同步到云端
     };
 }
 

@@ -20,20 +20,22 @@ Events.on(ClientLoadEvent, () => {
         control.onCampaignQuit(() => {
             editor.removeFiles();
             cloud.init();
-            if (cloud.isEnable() && !control.isNetClient()) {
-                cloudActions.confirmCloud("@cloudSave.title", "@cloudSave.syncToComfirm", () => {
-                    cloudActions.upload({});
-                });
-            }
+            if (!cloud.isEnable() || control.isNetClient()) return;
+            // 退出战役：先做云端检查，只有本地有更新时才提示上传；一致或仅云端更新时不弹窗。
+            cloud.checkRemoteUpdateAsync((state) => {
+                if (state.conclusion === 'synced' || state.conclusion === 'localExpired') return;
+                cloudActions.promptUpload({});
+            }, (e) => {
+                print(e);
+            });
         });
         control.listen();
         cloud.init();
         if (cloud.isEnable() && !control.isNetClient()) {
+            // 启动：先做云端检查，只有云端更新时才提示下载；一致或仅本地更新时不弹窗。
             cloud.checkRemoteUpdateAsync((state) => {
                 if (!state.hasRemoteUpdate) return;
-                cloudActions.confirmCloud("@cloudSave.title", "@cloudSave.syncFromComfirm", () => {
-                    cloudActions.download({});
-                });
+                cloudActions.promptDownload({});
             }, (e) => {
                 print(e);
             });

@@ -41,29 +41,46 @@ exports.pruneOldSaves = () => {
 };
 
 // 自动保存：按设置的分钟数定期备份；0 表示关闭。
-// 用 Time.run 在主线程上循环调度，避免 Timer 子线程与 Rhino Context 的兼容问题。
-var autoSaveGeneration = 0;
+// 不用 Time.run：Mindustry 在 Logic.reset() 里会 Time.clear() 清空全部延时任务，
+// 从菜单里设好的计时器一进图就没了。改用每帧 Trigger.update + 墙钟计时，跨地图/状态切换都不会丢。
+var autoSaveEnabled = false;
+var autoSaveIntervalMs = 0;
+var autoSaveNextAt = 0;
+var autoSaveListenerRegistered = false;
 
-function scheduleAutoSave(gen, intervalSeconds) {
-    Time.run(intervalSeconds, () => {
-        if (gen !== autoSaveGeneration) return;
+function registerAutoSaveListener() {
+    if (autoSaveListenerRegistered) return;
+    autoSaveListenerRegistered = true;
+    Events.run(Trigger.update, () => {
+        if (!autoSaveEnabled) return;
+        let now = new Date().getTime();
+        // 只在图内、非联机客户端计时；否则把下次时间顺延。
+        if (!control.isInMap() || control.isNetClient()) {
+            autoSaveNextAt = now + autoSaveIntervalMs;
+            return;
+        }
+        if (now < autoSaveNextAt) return;
+        autoSaveNextAt = now + autoSaveIntervalMs;
         try {
-            if (control.isInMap() && !control.isNetClient()) {
-                exports.make('@saveMgr.name.autoSave').writeToSavePath();
-                print('bettersave auto save complete.');
-            }
+            exports.make('@saveMgr.name.autoSave').writeToSavePath();
+            print('bettersave auto save complete.');
         } catch (e) {
             print(e);
         }
-        scheduleAutoSave(gen, intervalSeconds);
     });
 }
 
 exports.applyAutoSave = () => {
-    autoSaveGeneration++;
+    registerAutoSaveListener();
     let minutes = options.get('autoSaveMinutes');
-    if (minutes == null || minutes <= 0) return;
-    scheduleAutoSave(autoSaveGeneration, minutes * 60);
+    if (minutes == null || minutes <= 0) {
+        autoSaveEnabled = false;
+        autoSaveIntervalMs = 0;
+        return;
+    }
+    autoSaveIntervalMs = minutes * 60 * 1000;
+    autoSaveNextAt = new Date().getTime() + autoSaveIntervalMs;
+    autoSaveEnabled = true;
 };
 
 function isBetterSavePath(path, dir) {

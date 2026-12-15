@@ -5,6 +5,7 @@ const options = require('bettersave/store/options');
 var optionsDialog = null;
 var maxSlider = null;
 var autoSlider = null;
+var syncSettingsChecked = true;
 
 function maxSavesText(v) {
     return (v <= 0) ? Core.bundle.get('options.unlimited') : v.toString();
@@ -35,6 +36,7 @@ function addSliderRow(parent, titleKey, min, max, value, valueText) {
 exports.init = () => {
     if (optionsDialog != null) return;
     let conf = options.read();
+    syncSettingsChecked = conf.syncSettings !== false;
 
     optionsDialog = new Packages.mindustry.ui.dialogs.BaseDialog('@options.title');
     optionsDialog.cont.defaults().left();
@@ -43,6 +45,10 @@ exports.init = () => {
     maxSlider = addSliderRow(optionsDialog.cont, 'options.maxSaves', 0, 100, conf.maxSaves, maxSavesText);
     autoSlider = addSliderRow(optionsDialog.cont, 'options.autoSave', 0, 90, conf.autoSaveMinutes, autoSaveText);
 
+    optionsDialog.cont.check(Core.bundle.get('options.syncSettings'), syncSettingsChecked, (v) => {
+        syncSettingsChecked = v;
+    }).left().padLeft(4).padTop(12).row();
+
     optionsDialog.buttons.button('@back', Icon.left, () => {
         optionsDialog.hide();
     }).size(240, 64);
@@ -50,13 +56,10 @@ exports.init = () => {
 
     // 关闭时统一保存并生效，避免拖动过程中频繁写盘。
     optionsDialog.hidden(() => {
-        let max = Math.round(maxSlider.getValue());
-        let auto = Math.round(autoSlider.getValue());
-        let cur = options.read();
-        if (cur.maxSaves === max && cur.autoSaveMinutes === auto) return;
         options.write({
-            maxSaves: max,
-            autoSaveMinutes: auto
+            maxSaves: Math.round(maxSlider.getValue()),
+            autoSaveMinutes: Math.round(autoSlider.getValue()),
+            syncSettings: syncSettingsChecked === true
         });
         save.pruneOldSaves();
         save.applyAutoSave();
