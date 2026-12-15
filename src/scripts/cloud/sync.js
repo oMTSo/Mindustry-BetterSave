@@ -4,6 +4,7 @@ const control = require('bettersave/game/control');
 const cloudConfig = require('bettersave/cloud/config');
 const localSnapshot = require('bettersave/cloud/snapshot');
 const profiles = require('bettersave/player/profiles');
+const gameVersion = require('bettersave/cloud/gameVersion');
 const providers = require('bettersave/cloud/providers/index');
 
 exports.init = () => {
@@ -101,7 +102,10 @@ exports.inspectSyncAsync = (obj, onSuccess, onError) => {
             ok: true,
             state: state,
             conclusion: concludeSyncState(state),
-            connectMs: connectMs
+            connectMs: connectMs,
+            gameVersion: gameVersion.current(),
+            remoteGameVersion: gameVersion.of(state.remote),
+            versionMatch: gameVersion.matches(state.remote)
         };
     }, onSuccess, onError);
 };
@@ -111,6 +115,11 @@ function postMain(f, arg) {
     Core.app.post(() => {
         f(arg);
     });
+}
+
+// 通知 UI 当前阶段：'checking' → 'transfer'。回调在主线程执行。
+function notifyPhase(options, phase) {
+    if (options && typeof options.onPhase == 'function') options.onPhase(phase);
 }
 
 // 后台线程只执行文件和网络任务；所有回调通过 Core.app.post 回到主线程。
@@ -155,7 +164,9 @@ function syncState(conf, cancelToken) {
         localChanged: localChanged,
         localDirtyTime: localDirtyTime,
         latestLocalModifiedTime: latestLocalModifiedTime,
-        remoteTime: metaTime(remoteMeta)
+        remoteTime: metaTime(remoteMeta),
+        remoteGameVersion: gameVersion.of(remoteMeta),
+        versionMismatch: !gameVersion.matches(remoteMeta)
     };
 }
 
@@ -278,29 +289,33 @@ exports.uploadSavesAsync = (options, onSuccess, onError, onConflict) => {
         if (!options.force) {
             let state = syncState(conf, cancelToken);
             checkCancelled(cancelToken);
-            if (state.remoteTime > state.localBaseTime) {
+            let reasons = [];
+            if (state.remoteTime > state.localBaseTime) reasons.push('localExpired');
+            if (state.versionMismatch) reasons.push('versionMismatch');
+            if (reasons.length > 0) {
                 return {
-                    conflict: 'localExpired',
+                    reasons: reasons,
                     state: state
                 };
             }
             return {
-                conflict: null,
+                reasons: null,
                 remoteMeta: state.remote
             };
         }
         checkCancelled(cancelToken);
-        return { conflict: null };
+        return { reasons: null };
     }, (check) => {
         if (isTokenCancelled(cancelToken)) {
             if (onError) onError(makeCancelError());
             return;
         }
-        if (check.conflict) {
+        if (check.reasons && check.reasons.length > 0) {
             if (onConflict) onConflict(check);
             return;
         }
 
+        notifyPhase(options, 'transfer');
         try {
             checkCancelled(cancelToken);
             save.make('cloudsave').writeToSavePath();
@@ -359,13 +374,19 @@ exports.downloadSavesAsync = (options, onSuccess, onError, onConflict) => {
         checkCancelled(cancelToken);
         let state = syncState(conf, cancelToken);
         checkCancelled(cancelToken);
-        if (!options.force && (state.localChanged || state.localBaseTime > state.remoteTime)) {
-            return {
-                conflict: 'remoteExpired',
-                state: state
-            };
+        if (!options.force) {
+            let reasons = [];
+            if (state.localChanged || state.localBaseTime > state.remoteTime) reasons.push('remoteExpired');
+            if (state.versionMismatch) reasons.push('versionMismatch');
+            if (reasons.length > 0) {
+                return {
+                    reasons: reasons,
+                    state: state
+                };
+            }
         }
 
+        postMain(() => notifyPhase(options, 'transfer'));
         checkCancelled(cancelToken);
         let api = providers.providerApi(conf);
         let remoteState = api.readBranchState(conf, cancelToken);
@@ -374,7 +395,7 @@ exports.downloadSavesAsync = (options, onSuccess, onError, onConflict) => {
         let progressTotal = downloadProgressTotal(remoteState, paths);
         checkCancelled(cancelToken);
         return {
-            conflict: null,
+            reasons: null,
             remoteFiles: api.readBranchFiles(conf, paths, cancelToken, remoteState.tree, {
                 current: 0,
                 total: progressTotal,
@@ -387,7 +408,7 @@ exports.downloadSavesAsync = (options, onSuccess, onError, onConflict) => {
             if (onError) onError(makeCancelError());
             return;
         }
-        if (result.conflict) {
+        if (result.reasons && result.reasons.length > 0) {
             if (onConflict) onConflict(result);
             return;
         }
@@ -397,7 +418,11 @@ exports.downloadSavesAsync = (options, onSuccess, onError, onConflict) => {
             control.closeCurrentMap(false);
             checkCancelled(cancelToken);
             localSnapshot.replaceLocalFiles(result.remoteFiles, result.remoteMeta);
-            if (result.remoteMeta) localSnapshot.writeLocalMeta(result.remoteMeta);
+            if (result.remoteMeta) {
+                // 下载到本地的存档按当前游戏版本标记；该游戏新版本兼容旧存档。
+                result.remoteMeta.gameVersion = gameVersion.current();
+                localSnapshot.writeLocalMeta(result.remoteMeta);
+            }
             // 下载替换了本地 config/players，需要让内存中的玩家档案重新读取磁盘。
             profiles.init();
             if (!applyLatestLocalSave()) control.reloadSave();

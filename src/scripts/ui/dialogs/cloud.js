@@ -36,15 +36,22 @@ function makeTestReport(result) {
     let state = result.state;
     let localTime = formatSyncTime(state.localTime);
     let remoteTime = formatSyncTime(state.remoteTime);
-    let localDevice = formatDevice(state.local);
-    let remoteDevice = formatDevice(state.remote);
+    // 设备信息暂时不显示，保留以便以后恢复：
+    // let localDevice = formatDevice(state.local);
+    // let remoteDevice = formatDevice(state.remote);
+    let saveVersion = (result.remoteGameVersion && result.remoteGameVersion.length > 0)
+        ? result.remoteGameVersion
+        : Core.bundle.get('cloudConfig.test.none');
     return Core.bundle.get('cloudConfig.test.success') + '\n\n' +
+        timing + '\n\n' +
         Core.bundle.format('cloudConfig.test.localTime', localTime) + '\n' +
-        Core.bundle.format('cloudConfig.test.remoteTime', remoteTime) + '\n' +
-        Core.bundle.format('cloudConfig.test.localDevice', localDevice) + '\n' +
-        Core.bundle.format('cloudConfig.test.remoteDevice', remoteDevice) + '\n\n' +
-        Core.bundle.format('cloudConfig.test.result', syncConclusionText(result.conclusion)) + '\n\n' +
-        timing;
+        Core.bundle.format('cloudConfig.test.remoteTime', remoteTime) + '\n\n' +
+        // Core.bundle.format('cloudConfig.test.localDevice', localDevice) + '\n' +
+        // Core.bundle.format('cloudConfig.test.remoteDevice', remoteDevice) + '\n\n' +
+        Core.bundle.format('cloudConfig.test.gameVersion', result.gameVersion || '-') + '\n' +
+        Core.bundle.format('cloudConfig.test.saveVersion', saveVersion) + '\n' +
+        Core.bundle.get(result.versionMatch ? 'cloudConfig.test.version.match' : 'cloudConfig.test.version.mismatch') + '\n\n' +
+        Core.bundle.format('cloudConfig.test.result', syncConclusionText(result.conclusion));
 }
 
 function rebuild() {

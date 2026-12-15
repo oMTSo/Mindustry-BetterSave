@@ -4,6 +4,7 @@ const store = require('bettersave/store/jsonStore');
 const save = require('bettersave/archive/saveArchive');
 const fs = require('bettersave/platform/file');
 const localSyncState = require('bettersave/store/localSyncState');
+const gameVersion = require('bettersave/cloud/gameVersion');
 
 const cloudConfigFile = 'cloudsave.json';
 const syncConfigName = 'sync';
@@ -99,6 +100,7 @@ function readLocalMeta() {
         localDirtyAt: '',
         deviceId: makeDeviceId(),
         deviceName: 'Mindustry',
+        gameVersion: '',
         fileCount: 0,
         files: {}
     }, store.readConfig(syncConfigName));
@@ -120,6 +122,7 @@ function makeUploadMeta(files) {
         localSyncedAt: new Date().toISOString(),
         deviceId: old.deviceId || makeDeviceId(),
         deviceName: old.deviceName || 'Mindustry',
+        gameVersion: gameVersion.current(),
         fileCount: fileCount,
         files: makeManifest(files)
     };

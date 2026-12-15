@@ -18,7 +18,7 @@ Events.on(ClientLoadEvent, () => {
             editor.removeFiles();
             cloud.init();
             if (cloud.isEnable() && !control.isNetClient()) {
-                Vars.ui.showConfirm("@cloudSave.title", "@cloudSave.syncToComfirm", () => {
+                cloudActions.confirmCloud("@cloudSave.title", "@cloudSave.syncToComfirm", () => {
                     cloudActions.upload({});
                 });
             }
@@ -28,7 +28,7 @@ Events.on(ClientLoadEvent, () => {
         if (cloud.isEnable() && !control.isNetClient()) {
             cloud.checkRemoteUpdateAsync((state) => {
                 if (!state.hasRemoteUpdate) return;
-                Vars.ui.showConfirm("@cloudSave.title", "@cloudSave.syncFromComfirm", () => {
+                cloudActions.confirmCloud("@cloudSave.title", "@cloudSave.syncFromComfirm", () => {
                     cloudActions.download({});
                 });
             }, (e) => {

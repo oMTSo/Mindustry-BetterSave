@@ -36,7 +36,9 @@ exports.init = () => {
         aboutDialog.cont.row();
         aboutDialog.cont.add('@about.description');
         aboutDialog.cont.row();
-        aboutDialog.cont.add('[lightgray]' + version.description).wrap().center().width(Math.min(Core.graphics.getWidth() - 40, 600));
+        // 描述宽度按 UI 缩放后的屏幕宽度计算，避免手机端过宽被截断；上限也从 600 收窄到 420。
+        let descWidth = Math.min(Core.graphics.getWidth() / Packages.arc.scene.ui.layout.Scl.scl(1) - 100, 420);
+        aboutDialog.cont.add('[lightgray]' + version.description).wrap().center().width(descWidth);
     };
 
     aboutDialog.shown(rebuild);

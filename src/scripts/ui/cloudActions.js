@@ -1,5 +1,6 @@
 // 云同步 UI 动作：统一加载/取消/进度显示，并提供上传、下载、清空、测试动作与按钮。
 const cloud = require('bettersave/cloud/sync');
+const gameVersion = require('bettersave/cloud/gameVersion');
 
 var testLoadingId = 0;
 
@@ -51,6 +52,12 @@ function handleCloudError(failKey, e) {
     Vars.ui.showOkText('@error', Core.bundle.get(failKey) + e.toString(), () => { });
 }
 
+// 云同步确认框：用 @confirm 按钮（显示“确认”），避免全局 @ok（显示“完成”）。
+function confirmCloud(title, text, onConfirm) {
+    Vars.ui.showCustomConfirm(title, text, "@confirm", "@cancel", onConfirm, () => { });
+}
+exports.confirmCloud = confirmCloud;
+
 // 校验已保存的云配置是否可用于上传/下载。
 exports.checkConfigured = (conf) => {
     let c = conf || cloud.getConfig();
@@ -74,13 +81,29 @@ exports.checkConfigured = (conf) => {
 };
 
 // 上传：默认先做冲突检查；force 为 true 时直接覆盖云端。
+// 冲突原因可能是本地过期或版本不一致，组合成二次确认文案。
+function conflictMessage(result, fallbackKey) {
+    let reasons = (result && result.reasons) || [];
+    let lines = [];
+    if (reasons.indexOf('localExpired') !== -1) lines.push(Core.bundle.get('cloudSave.localExpired'));
+    if (reasons.indexOf('remoteExpired') !== -1) lines.push(Core.bundle.get('cloudSave.remoteExpired'));
+    if (reasons.indexOf('versionMismatch') !== -1) {
+        let cloudVer = (result && result.state && result.state.remoteGameVersion) || Core.bundle.get('cloudConfig.test.none');
+        lines.push(Core.bundle.format('cloudSave.versionMismatch', cloudVer, gameVersion.current()));
+    }
+    return lines.length > 0 ? lines.join('\n\n') : Core.bundle.get(fallbackKey);
+}
+
 exports.upload = (opts) => {
     opts = opts || {};
     let cancelToken = cloud.createCancelToken();
-    showCancelableLoading('cloudSave.syncingTo', cancelToken);
+    showCancelableLoading('cloudSave.checking', cancelToken);
     cloud.uploadSavesAsync({
         force: opts.force,
         cancelToken: cancelToken,
+        onPhase: (phase) => {
+            if (phase === 'transfer') showCancelableProgress('cloudSave.syncingTo', cancelToken, null);
+        },
         onProgress: makeProgressHandler('cloudSave.syncingTo', cancelToken)
     }, () => {
         hideLoading();
@@ -88,9 +111,9 @@ exports.upload = (opts) => {
         Vars.ui.showOkText("@cloudSave.title", "@cloudSave.syncToSuccess", () => { });
     }, (e) => {
         handleCloudError('cloudSave.syncToFail', e);
-    }, () => {
+    }, (result) => {
         hideLoading();
-        Vars.ui.showConfirm("@cloudSave.title", "@cloudSave.localExpired", () => {
+        confirmCloud("@cloudSave.title", conflictMessage(result, 'cloudSave.localExpired'), () => {
             exports.upload({ force: true, onDone: opts.onDone });
         });
     });
@@ -100,10 +123,13 @@ exports.upload = (opts) => {
 exports.download = (opts) => {
     opts = opts || {};
     let cancelToken = cloud.createCancelToken();
-    showCancelableLoading('cloudSave.syncingFrom', cancelToken);
+    showCancelableLoading('cloudSave.checking', cancelToken);
     cloud.downloadSavesAsync({
         force: opts.force,
         cancelToken: cancelToken,
+        onPhase: (phase) => {
+            if (phase === 'transfer') showCancelableProgress('cloudSave.syncingFrom', cancelToken, null);
+        },
         onProgress: makeProgressHandler('cloudSave.syncingFrom', cancelToken)
     }, () => {
         hideLoading();
@@ -111,9 +137,9 @@ exports.download = (opts) => {
         Vars.ui.showOkText("@cloudSave.title", "@cloudSave.syncFromSuccess", () => { });
     }, (e) => {
         handleCloudError('cloudSave.syncFromFail', e);
-    }, () => {
+    }, (result) => {
         hideLoading();
-        Vars.ui.showConfirm("@cloudSave.title", "@cloudSave.remoteExpired", () => {
+        confirmCloud("@cloudSave.title", conflictMessage(result, 'cloudSave.remoteExpired'), () => {
             exports.download({ force: true, onDone: opts.onDone });
         });
     });
@@ -161,7 +187,7 @@ exports.uploadButton = (parent, opts) => {
     opts = opts || {};
     return parent.button("@cloudConfig.upload", Icon.upload, () => {
         if (opts.guard && !opts.guard()) return;
-        Vars.ui.showConfirm("@cloudSave.title", "@cloudSave.syncToComfirm", () => {
+        confirmCloud("@cloudSave.title", "@cloudSave.syncToComfirm", () => {
             cloud.init();
             exports.upload({ onDone: opts.onDone });
         });
@@ -172,7 +198,7 @@ exports.downloadButton = (parent, opts) => {
     opts = opts || {};
     return parent.button("@cloudConfig.download", Icon.download, () => {
         if (opts.guard && !opts.guard()) return;
-        Vars.ui.showConfirm("@cloudSave.title", "@cloudSave.syncFromComfirm", () => {
+        confirmCloud("@cloudSave.title", "@cloudSave.syncFromComfirm", () => {
             cloud.init();
             exports.download({ onDone: opts.onDone });
         });
