@@ -6,6 +6,6 @@
 	"author": "MTS",
 	"version": "0.7.0",
 	"hidden": true,
-	"minGameVersion": 136,
+	"minGameVersion": 146,
 	"repo": "oMTSo/Mindustry-BetterSave"
 }
