@@ -32,11 +32,13 @@ exports.init = () => {
         let lst = player.read();
         let current = player.current();
 
-        playerDialog.listCase("[accent]" + current.name, "[lightgray]" + Core.bundle.get('multiplayer.currentPlayer'), Icon.players, () => { }, [
+        let currentDisplayName = player.displayName(current.name);
+        playerDialog.listCase("[accent]" + currentDisplayName, "[lightgray]" + Core.bundle.get('multiplayer.currentPlayer'), Icon.players, () => { }, [
             {
                 icon: Icon.pencil,
                 clicked: () => {
-                    inputDialog.begin(Core.bundle.get('multiplayer.playerName'), current.name, Core.bundle.get('multiplayer.playerName'), (v) => {
+                    inputDialog.begin(Core.bundle.get('multiplayer.playerName'), currentDisplayName, Core.bundle.get('multiplayer.playerName'), (v) => {
+                        if (v === currentDisplayName) return;
                         if (v.trim().length == 0) {
                             Vars.ui.showOkText('@error', '@multiplayer.nameCanNotBeEmpty', () => { });
                             return;
@@ -61,11 +63,12 @@ exports.init = () => {
             for (let oo of lst) {
                 let o = oo;
                 if (o.name == current.name) continue;
-                playerDialog.listCase("[accent]" + o.name, '', Icon.players, () => { }, [
+                let displayName = player.displayName(o.name);
+                playerDialog.listCase("[accent]" + displayName, '', Icon.players, () => { }, [
                     {
                         icon: Icon.upOpen,
                         clicked: () => {
-                            Vars.ui.showConfirm("@multiplayer.switchPlayer", Core.bundle.format('multiplayer.switchPlayerComfirm', o.name), () => {
+                            Vars.ui.showConfirm("@multiplayer.switchPlayer", Core.bundle.format('multiplayer.switchPlayerComfirm', displayName), () => {
                                 Vars.ui.loadAnd("@multiplayer.switchingPlayer", () => {
                                     o.switchTo();
                                     playerDialog.rebuild();
@@ -77,7 +80,8 @@ exports.init = () => {
                     {
                         icon: Icon.pencil,
                         clicked: () => {
-                            inputDialog.begin(Core.bundle.get('multiplayer.playerName'), o.name, Core.bundle.get('multiplayer.playerName'), (v) => {
+                            inputDialog.begin(Core.bundle.get('multiplayer.playerName'), displayName, Core.bundle.get('multiplayer.playerName'), (v) => {
+                                if (v === displayName) return;
                                 if (v.trim().length == 0) {
                                     Vars.ui.showOkText('@error', '@multiplayer.nameCanNotBeEmpty', () => { });
                                     return;
@@ -95,7 +99,7 @@ exports.init = () => {
                     {
                         icon: Icon.trash,
                         clicked: () => {
-                            Vars.ui.showConfirm("@multiplayer.deletePlayer", Core.bundle.format('multiplayer.deletePlayerComfirm', o.name), () => {
+                            Vars.ui.showConfirm("@multiplayer.deletePlayer", Core.bundle.format('multiplayer.deletePlayerComfirm', displayName), () => {
                                 o.remove();
                                 playerDialog.rebuild();
                                 Vars.ui.showInfoFade("@multiplayer.deletedPlayer");

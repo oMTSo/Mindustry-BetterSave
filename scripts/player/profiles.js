@@ -24,8 +24,17 @@ function emitChange(name) {
     }
 }
 
+const defaultName = '@multiplayer.defaultPlayer';
+
+exports.displayName = (name) => {
+    if (name === defaultName || name === 'Default Player') {
+        return String(Core.bundle.get('multiplayer.defaultPlayer'));
+    }
+    return name;
+};
+
 var currentPlayer = {
-    name: '默认玩家',
+    name: defaultName,
     save: {
         name: null,
         path: null
@@ -33,9 +42,9 @@ var currentPlayer = {
 };
 
 var conf = {
-    currentName: '默认玩家',
+    currentName: defaultName,
     player: {
-        '默认玩家': currentPlayer
+        [defaultName]: currentPlayer
     }
 };
 
@@ -79,12 +88,16 @@ function makeObj(obj) {
     ret.rename = (n) => {
         if (n == null || n == undefined || n == ret.name) return;
         if (!checkExist(ret)) return;
-        if (ret.isCurrent()) conf.currentName = n;
         if (typeof conf.player[n] != 'undefined') throw new Error('name already existed');
+        let wasCurrent = ret.isCurrent();
         conf.player[n] = conf.player[ret.name];
         delete conf.player[ret.name];
         ret.name = n;
         conf.player[n].name = n;
+        if (wasCurrent) {
+            conf.currentName = n;
+            currentPlayer.name = n;
+        }
         writeConfig();
         markLocalChanged();
         emitChange(currentPlayer.name);
