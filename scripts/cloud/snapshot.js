@@ -33,6 +33,10 @@ function isSyncedPath(path) {
     return path.startsWith('config/') || path.startsWith('saves/') || path.startsWith('players/');
 }
 
+exports.isDownloadablePath = (path) => {
+    return isSyncedPath(path) && !(path.startsWith('config/') && isLocalOnlyConfig(path.substring(7)));
+};
+
 function checkSafeRemotePath(path) {
     if (path.includes('..') || path.startsWith('/') || path.startsWith('\\')) {
         throw new Error('Unsafe remote path: ' + path);
@@ -185,8 +189,7 @@ function readLocalFilesInDir(dir, prefix, options, cancelToken) {
 
 function writeDownloadedFile(remotePath, data) {
     checkSafeRemotePath(remotePath);
-    if (!isSyncedPath(remotePath)) return;
-    if (remotePath.startsWith('config/') && isLocalOnlyConfig(remotePath.substring(7))) return;
+    if (!exports.isDownloadablePath(remotePath)) return;
 
     if (remotePath.startsWith('config/')) {
         fs.writeFile(paths.configDir + '/' + remotePath.substring(7), data);

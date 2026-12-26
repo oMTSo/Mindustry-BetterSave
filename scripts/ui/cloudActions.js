@@ -49,7 +49,8 @@ function handleCloudError(failKey, e) {
         return;
     }
     print(e);
-    Vars.ui.showOkText('@error', Core.bundle.get(failKey) + e.toString(), () => { });
+    const detail = e.bundleKey ? Core.bundle.get(e.bundleKey) : String(e);
+    Vars.ui.showOkText('@error', Core.bundle.get(failKey) + detail, () => { });
 }
 
 // 云同步确认框：用 @confirm 按钮（显示“确认”），避免全局 @ok（显示“完成”）。

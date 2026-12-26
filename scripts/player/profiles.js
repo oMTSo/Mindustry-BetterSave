@@ -116,13 +116,13 @@ function makeObj(obj) {
             });
         }
 
-        let currentPath = paths.playerDir + '/' + current.save.name;
-        current.write(currentPath);
+        current.writeNew(paths.playerDir);
+        let currentPath = current.save.path;
 
         fs.removeFilesInDir(paths.saveDir);
         markLocalChanged();
 
-        currentPlayer.save.path = paths.playerDir + '/' + current.save.name;
+        currentPlayer.save.path = currentPath;
         currentPlayer.save.name = current.save.name;
         if (typeof conf.player[currentPlayer.name] != 'undefined') {
             conf.player[currentPlayer.name].save.name = current.save.name;

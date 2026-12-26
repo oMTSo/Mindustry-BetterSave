@@ -70,7 +70,13 @@ exports.init = () => {
                         clicked: () => {
                             Vars.ui.showConfirm("@multiplayer.switchPlayer", Core.bundle.format('multiplayer.switchPlayerComfirm', displayName), () => {
                                 Vars.ui.loadAnd("@multiplayer.switchingPlayer", () => {
-                                    o.switchTo();
+                                    try {
+                                        o.switchTo();
+                                    } catch (e) {
+                                        print(e);
+                                        Vars.ui.showOkText('@error', e.bundleKey ? Core.bundle.get(e.bundleKey) : String(e), () => { });
+                                        return;
+                                    }
                                     playerDialog.rebuild();
                                     Vars.ui.showInfoFade("@multiplayer.switchedToPlayer");
                                 });

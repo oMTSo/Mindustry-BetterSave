@@ -192,7 +192,7 @@ function changedRemotePaths(remoteMeta, localManifest) {
 
     let files = remoteMeta.files;
     for (let path in files) {
-        if (path === localSnapshot.remoteSyncPath) continue;
+        if (!localSnapshot.isDownloadablePath(path)) continue;
         let remote = files[path];
         let local = localManifest[path];
         if (!local || local.hash !== remote.hash) paths.push(path);
@@ -210,20 +210,14 @@ function uploadProgressTotal(files) {
     return total;
 }
 
-function syncedDataPath(path) {
-    return path.startsWith('config/') || path.startsWith('saves/') || path.startsWith('players/');
-}
-
-function downloadProgressTotal(remoteState, paths) {
-    if (paths) return paths.length;
-    let total = 0;
-    for (let item of remoteState.tree.tree) {
+function remoteDataPaths(tree) {
+    let paths = [];
+    for (let item of tree.tree) {
         if (item.type !== 'blob') continue;
-        if (item.path === localSnapshot.remoteSyncPath) continue;
-        if (!syncedDataPath(item.path)) continue;
-        total++;
+        if (!localSnapshot.isDownloadablePath(item.path)) continue;
+        paths.push(item.path);
     }
-    return total;
+    return paths;
 }
 
 function makeProgressReporter(onProgress, phase, cancelToken) {
@@ -234,18 +228,11 @@ function makeProgressReporter(onProgress, phase, cancelToken) {
     };
 }
 
-function compareSaveTimeDesc(a, b) {
-    for (let i = 0; i < 6; i++) {
-        if (a.time[i] !== b.time[i]) return b.time[i] - a.time[i];
-    }
-    return 0;
-}
-
 function applyLatestLocalSave() {
     let saves = save.readAll();
     if (saves.length == 0) return false;
 
-    saves.sort(compareSaveTimeDesc);
+    saves.sort(save.compareTimeDesc);
     let latest = saves[0];
     latest.apply();
     print('Applied latest downloaded save: ' + latest.save.name);
@@ -384,7 +371,7 @@ exports.downloadSavesAsync = (options, onSuccess, onError, onConflict) => {
                     state: state
                 };
             }
-            return { reasons: null, remoteMeta: state.remote };
+            return { reasons: null };
         }
         checkCancelled(cancelToken);
         return { reasons: null };
@@ -405,17 +392,23 @@ exports.downloadSavesAsync = (options, onSuccess, onError, onConflict) => {
             checkCancelled(cancelToken);
             let api = providers.providerApi(conf);
             let remoteState = api.readBranchState(conf, cancelToken);
+            checkCancelled(cancelToken);
+            let availablePaths = remoteDataPaths(remoteState.tree);
+            if (availablePaths.length === 0) {
+                let error = new Error('No cloud save found.');
+                error.bundleKey = 'cloudSave.noData';
+                throw error;
+            }
             let localManifest = localSnapshot.collectLocalFileManifest(cancelToken);
-            let paths = changedRemotePaths(remoteState.meta, localManifest);
-            let progressTotal = downloadProgressTotal(remoteState, paths);
+            let paths = changedRemotePaths(remoteState.meta, localManifest) || availablePaths;
             checkCancelled(cancelToken);
             return {
                 remoteFiles: api.readBranchFiles(conf, paths, cancelToken, remoteState.tree, {
                     current: 0,
-                    total: progressTotal,
+                    total: paths.length,
                     onProgress: makeProgressReporter(onProgress, 'download', cancelToken)
                 }),
-                remoteMeta: remoteState.meta || check.remoteMeta
+                remoteMeta: remoteState.meta
             };
         }, (result) => {
             if (isTokenCancelled(cancelToken)) {
