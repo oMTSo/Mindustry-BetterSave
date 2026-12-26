@@ -98,7 +98,7 @@ function makeObj(obj) {
         let lst = fs.readDir(paths.saveDir);
         for (let fn of lst) {
             current.files.push({
-                name: '../bettersave/saves/' + fn,
+                name: paths.archivedSavePrefix + fn,
                 data: fs.readFile(paths.saveDir + '/' + fn)
             });
         }

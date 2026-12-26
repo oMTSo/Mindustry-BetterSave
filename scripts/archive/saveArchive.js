@@ -7,6 +7,7 @@ const control = require('bettersave/game/control');
 const localSyncState = require('bettersave/store/localSyncState');
 const options = require('bettersave/store/options');
 
+const archivedSavePrefix = paths.archivedSavePrefix.toLowerCase();
 
 exports.init = () => {
     if (!paths.isInited()) paths.init();
@@ -120,7 +121,12 @@ function makeObj(obj) {
                 setting.unpack(f.data);
                 continue;
             }
-            fs.writeFile(paths.gameSaveDir + '/' + f.name, f.data);
+            // 兼容旧玩家档案中的小写 bettersave 路径。
+            let prefix = f.name.slice(0, archivedSavePrefix.length).toLowerCase();
+            let path = prefix === archivedSavePrefix
+                ? paths.saveDir + '/' + f.name.slice(archivedSavePrefix.length)
+                : paths.gameSaveDir + '/' + f.name;
+            fs.writeFile(path, f.data);
         }
         control.reloadSave();
     };
