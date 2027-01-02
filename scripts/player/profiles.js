@@ -27,7 +27,8 @@ function emitChange(name) {
 const defaultName = '@multiplayer.defaultPlayer';
 
 exports.displayName = (name) => {
-    if (name === defaultName || name === 'Default Player') {
+    // 旧版直接保存默认名；若已有新版默认档案，保留其他玩家的自定义名称。
+    if (name === defaultName || (!conf.player[defaultName] && (name === '默认玩家' || name === 'Default Player'))) {
         return String(Core.bundle.get('multiplayer.defaultPlayer'));
     }
     return name;
@@ -43,10 +44,9 @@ var currentPlayer = {
 
 var conf = {
     currentName: defaultName,
-    player: {
-        [defaultName]: currentPlayer
-    }
+    player: {}
 };
+conf.player[defaultName] = currentPlayer;
 
 function checkExist(obj) {
     return (typeof conf.player[obj.name] != 'undefined');
