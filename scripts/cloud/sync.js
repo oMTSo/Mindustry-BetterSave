@@ -394,7 +394,11 @@ exports.downloadSavesAsync = (options, onSuccess, onError, onConflict) => {
             let remoteState = api.readBranchState(conf, cancelToken);
             checkCancelled(cancelToken);
             let availablePaths = remoteDataPaths(remoteState.tree);
-            if (availablePaths.length === 0) {
+            // 增量同步可能没有差异；仅配置文件或清单外的旧备份不能触发覆盖。
+            let manifest = localSnapshot.hasFileManifest(remoteState.meta) ? remoteState.meta.files : null;
+            let hasBackup = availablePaths.some(path =>
+                /^(saves|players)\/[^/]+\.smsf$/.test(path) && (!manifest || manifest[path]));
+            if (!hasBackup) {
                 let error = new Error('No cloud save found.');
                 error.bundleKey = 'cloudSave.noData';
                 throw error;
