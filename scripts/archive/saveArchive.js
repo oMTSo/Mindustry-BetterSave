@@ -7,6 +7,7 @@ const control = require('bettersave/game/control');
 const localSyncState = require('bettersave/store/localSyncState');
 const options = require('bettersave/store/options');
 
+const archivedSavePrefix = paths.archivedSavePrefix.toLowerCase();
 
 exports.init = () => {
     if (!paths.isInited()) paths.init();
@@ -22,19 +23,19 @@ exports.displayName = (obj) => {
 };
 
 // 按“最大存档数”清理最旧的备份；0 表示无限制。
-function compareTimeDesc(a, b) {
+exports.compareTimeDesc = (a, b) => {
     for (let i = 0; i < 6; i++) {
         if (a.time[i] !== b.time[i]) return b.time[i] - a.time[i];
     }
-    return 0;
-}
+    return saveFileSequence(b.save.name, b.time.join('-')) - saveFileSequence(a.save.name, a.time.join('-'));
+};
 
 exports.pruneOldSaves = () => {
     let max = options.get('maxSaves');
     if (max == null || max <= 0) return;
     let lst = exports.readAll();
     if (lst.length <= max) return;
-    lst.sort(compareTimeDesc);
+    lst.sort(exports.compareTimeDesc);
     for (let i = max; i < lst.length; i++) {
         lst[i].remove();
     }
@@ -120,7 +121,12 @@ function makeObj(obj) {
                 setting.unpack(f.data);
                 continue;
             }
-            fs.writeFile(paths.gameSaveDir + '/' + f.name, f.data);
+            // 兼容旧玩家档案中的小写 bettersave 路径。
+            let prefix = f.name.slice(0, archivedSavePrefix.length).toLowerCase();
+            let path = prefix === archivedSavePrefix
+                ? paths.saveDir + '/' + f.name.slice(archivedSavePrefix.length)
+                : paths.gameSaveDir + '/' + f.name;
+            fs.writeFile(path, f.data);
         }
         control.reloadSave();
     };
@@ -138,18 +144,32 @@ function makeObj(obj) {
             localSyncState.markLocalChanged();
         }
     };
-    ret.writeToSavePath = () => {
-        let path = paths.saveDir + '/' + getSaveFileName(ret);
+    ret.writeNew = (dir) => {
+        let stamp = ret.time.join('-');
+        let name = stamp + '.smsf';
+        let nextSequence = fs.pathExist(dir + '/' + name) ? 1 : 0;
+        for (let fileName of fs.readDir(dir)) {
+            let sequence = saveFileSequence(fileName, stamp);
+            if (sequence > 0) nextSequence = Math.max(nextSequence, sequence + 1);
+        }
+        if (nextSequence > 0) name = stamp + '-' + nextSequence + '.smsf';
+        let path = dir + '/' + name;
         ret.write(path);
         ret.save.path = path;
-        ret.save.name = getSaveFileName(ret);
+        ret.save.name = name;
+    };
+    ret.writeToSavePath = () => {
+        ret.writeNew(paths.saveDir);
         exports.pruneOldSaves();
     };
     return ret;
 }
 
-function getSaveFileName(obj) {
-    return obj.time[0].toString() + '-' + obj.time[1].toString() + '-' + obj.time[2].toString() + '-' + obj.time[3].toString() + '-' + obj.time[4].toString() + '-' + obj.time[5].toString() + '.smsf';
+function saveFileSequence(name, stamp) {
+    if (name == null || !name.startsWith(stamp + '-') || !name.endsWith('.smsf')) return 0;
+    let suffix = name.slice(stamp.length + 1, -5);
+    let sequence = Number(suffix);
+    return /^[1-9]\d*$/.test(suffix) && Number.isSafeInteger(sequence) ? sequence : 0;
 }
 
 exports.readData = (data) => {
@@ -189,7 +209,11 @@ exports.reset = () => {
 };
 
 exports.make = (name) => {
-    control.saveCurrentMap();
+    if (!control.saveCurrentMap()) {
+        let error = new Error('Could not save the current map.');
+        error.bundleKey = 'savefail';
+        throw error;
+    }
     let d = new Date();
     let o = {
         name: name,
@@ -214,8 +238,6 @@ exports.make = (name) => {
         name: '$setting',
         data: setting.pack()
     });
-    let ret = makeObj(o);
-    ret.save.name = getSaveFileName(ret);
-    return ret;
+    return makeObj(o);
 };
 

@@ -91,7 +91,7 @@ function setupPlayerFade(name) {
     if (!playerFadeRegistered) {
         Vars.ui.planet.shown(() => {
             Time.run(10, () => {
-                Vars.ui.showInfoFade(Core.bundle.get("multiplayer.currentPlayer") + ': ' + currentPlayer);
+                Vars.ui.showInfoFade(Core.bundle.get("multiplayer.currentPlayer") + ': ' + profiles.displayName(currentPlayer));
             });
         });
         playerFadeRegistered = true;

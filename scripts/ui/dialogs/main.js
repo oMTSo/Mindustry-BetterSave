@@ -17,27 +17,28 @@ function formatNumStr(num, length) {
     return ret;
 }
 
-function sortSaveDesc(lst) {
-    return lst.sort((a, b) => {
-        for (let i = 0; i < 6; i++) {
-            if (a.time[i] !== b.time[i]) return b.time[i] - a.time[i];
+function backup(name) {
+    Vars.ui.loadAnd("@saveMgr.backuping", () => {
+        try {
+            save.make(name).writeToSavePath();
+        } catch (e) {
+            print(e);
+            Vars.ui.showOkText('@error', e.bundleKey ? Core.bundle.get(e.bundleKey) : String(e), () => { });
+            return;
         }
-        return 0;
+        if (mainDialog != null) mainDialog.rebuild();
+        Vars.ui.showInfoFade("@saveMgr.backuped");
     });
 }
 
 // 快速存档：无需输入名字，直接用默认名“快速存档”（@saveMgr.name.quickSave）备份当前存档。
 exports.quickSave = () => {
-    Vars.ui.loadAnd("@saveMgr.backuping", () => {
-        save.make('@saveMgr.name.quickSave').writeToSavePath();
-        if (mainDialog != null) mainDialog.rebuild();
-        Vars.ui.showInfoFade("@saveMgr.backuped");
-    });
+    backup('@saveMgr.name.quickSave');
 };
 
 // 快速读档：用最新保存的备份覆盖当前游戏内容。
 exports.quickLoad = () => {
-    let lst = sortSaveDesc(save.readAll());
+    let lst = save.readAll().sort(save.compareTimeDesc);
     if (lst.length == 0) {
         Vars.ui.showOkText('@saveMgr.title', '@saveMgr.noAnyBackup', () => { });
         return;
@@ -112,11 +113,7 @@ exports.init = () => {
                 icon: Icon.downOpen,
                 clicked: () => {
                     inputDialog.begin(Core.bundle.get('saveMgr.backupSaveName'), "", Core.bundle.get('saveMgr.backupSaveName'), (v) => {
-                        Vars.ui.loadAnd("@saveMgr.backuping", () => {
-                            save.make(v).writeToSavePath();
-                            mainDialog.rebuild();
-                            Vars.ui.showInfoFade("@saveMgr.backuped");
-                        });
+                        backup(v);
                     });
                 }
             },
@@ -133,7 +130,7 @@ exports.init = () => {
 
         let saveLst = save.readAll();
 
-        sortSaveDesc(saveLst);
+        saveLst.sort(save.compareTimeDesc);
 
         if (saveLst.length == 0) {
             mainDialog.text("@saveMgr.noAnyBackup").color(Packages.arc.graphics.Color.lightGray).pad(4);

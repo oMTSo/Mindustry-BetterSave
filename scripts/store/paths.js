@@ -1,13 +1,16 @@
 // 路径定义：集中管理 BetterSave 与 Mindustry 的目录，并负责创建目录。
 const fs = require('bettersave/platform/file');
 
-exports.dataDir = Vars.saveDirectory.toString() + '/../betterSave';
+const dataDirName = 'betterSave';
+
+exports.dataDir = Vars.saveDirectory.toString() + '/../' + dataDirName;
 
 exports.gameSaveDir = Vars.saveDirectory.toString();
 
 exports.gameMapDir = exports.gameSaveDir + '/../maps';
 
 exports.saveDir = exports.dataDir + '/saves';
+exports.archivedSavePrefix = '../' + dataDirName + '/saves/';
 
 exports.bluepointDir = exports.gameSaveDir + '/../schematics';
 

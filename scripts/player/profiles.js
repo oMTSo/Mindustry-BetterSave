@@ -24,8 +24,18 @@ function emitChange(name) {
     }
 }
 
+const defaultName = '@multiplayer.defaultPlayer';
+
+exports.displayName = (name) => {
+    // 旧版直接保存默认名；若已有新版默认档案，保留其他玩家的自定义名称。
+    if (name === defaultName || (!conf.player[defaultName] && (name === '默认玩家' || name === 'Default Player'))) {
+        return String(Core.bundle.get('multiplayer.defaultPlayer'));
+    }
+    return name;
+};
+
 var currentPlayer = {
-    name: '默认玩家',
+    name: defaultName,
     save: {
         name: null,
         path: null
@@ -33,11 +43,10 @@ var currentPlayer = {
 };
 
 var conf = {
-    currentName: '默认玩家',
-    player: {
-        '默认玩家': currentPlayer
-    }
+    currentName: defaultName,
+    player: {}
 };
+conf.player[defaultName] = currentPlayer;
 
 function checkExist(obj) {
     return (typeof conf.player[obj.name] != 'undefined');
@@ -79,12 +88,16 @@ function makeObj(obj) {
     ret.rename = (n) => {
         if (n == null || n == undefined || n == ret.name) return;
         if (!checkExist(ret)) return;
-        if (ret.isCurrent()) conf.currentName = n;
         if (typeof conf.player[n] != 'undefined') throw new Error('name already existed');
+        let wasCurrent = ret.isCurrent();
         conf.player[n] = conf.player[ret.name];
         delete conf.player[ret.name];
         ret.name = n;
         conf.player[n].name = n;
+        if (wasCurrent) {
+            conf.currentName = n;
+            currentPlayer.name = n;
+        }
         writeConfig();
         markLocalChanged();
         emitChange(currentPlayer.name);
@@ -98,18 +111,18 @@ function makeObj(obj) {
         let lst = fs.readDir(paths.saveDir);
         for (let fn of lst) {
             current.files.push({
-                name: '../bettersave/saves/' + fn,
+                name: paths.archivedSavePrefix + fn,
                 data: fs.readFile(paths.saveDir + '/' + fn)
             });
         }
 
-        let currentPath = paths.playerDir + '/' + current.save.name;
-        current.write(currentPath);
+        current.writeNew(paths.playerDir);
+        let currentPath = current.save.path;
 
         fs.removeFilesInDir(paths.saveDir);
         markLocalChanged();
 
-        currentPlayer.save.path = paths.playerDir + '/' + current.save.name;
+        currentPlayer.save.path = currentPath;
         currentPlayer.save.name = current.save.name;
         if (typeof conf.player[currentPlayer.name] != 'undefined') {
             conf.player[currentPlayer.name].save.name = current.save.name;
